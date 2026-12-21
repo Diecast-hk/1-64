@@ -1,0 +1,1609 @@
+<!DOCTYPE html>
+<html lang="zh-HK" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>1:64 車模收藏館 | Diecast Collection Manager</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Noto Sans TC -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
+                    },
+                    colors: {
+                        showroom: {
+                            bg: '#090b0f',
+                            card: '#12161f',
+                            cardHover: '#181e29',
+                            border: '#232b3a',
+                            accent: '#ef4444',
+                            emerald: '#10b981',
+                            amber: '#f59e0b'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* 自訂捲軸樣式，配合深色展廳風格 */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #090b0f;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #2a3346;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #3d4a66;
+        }
+        /* 隱藏水平捲軸但保留滑動功能（手機品牌標籤列） */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        /* 玻璃擬態卡片微光效果 */
+        .glass-header {
+            background: rgba(9, 11, 15, 0.85);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+        }
+        /* 圖片載入動畫與質感遮罩 */
+        .car-card-img-wrap {
+            background: radial-gradient(circle at 50% 35%, #1e2636 0%, #0d1117 100%);
+        }
+    </style>
+</head>
+<body class="bg-showroom-bg text-slate-100 min-h-screen flex flex-col selection:bg-red-500/30 selection:text-red-200">
+
+    <!-- 頂部導航列 -->
+    <header class="glass-header sticky top-0 z-30 border-b border-showroom-border">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+            <!-- 品牌 Logo -->
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-red-500 to-rose-700 flex items-center justify-center shadow-lg shadow-red-900/30 shrink-0">
+                    <i class="fa-solid fa-car-side text-white text-lg"></i>
+                </div>
+                <div class="truncate">
+                    <h1 class="font-extrabold text-base sm:text-lg tracking-tight text-white flex items-center gap-2">
+                        1:64 車模收藏館
+                        <span class="hidden sm:inline-block text-[10px] font-semibold uppercase tracking-widest px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">HK Edition</span>
+                    </h1>
+                    <p class="text-[11px] text-slate-400 truncate">Diecast 1:64 Showroom & Inventory</p>
+                </div>
+            </div>
+
+            <!-- 右側操作按鈕 -->
+            <div class="flex items-center gap-2 shrink-0">
+                <!-- 匯出 JSON -->
+                <button onclick="exportData()" title="匯出備份 (JSON)" class="hidden sm:flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-slate-800/80 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
+                    <i class="fa-solid fa-download"></i>
+                    <span class="hidden md:inline">匯出 JSON</span>
+                </button>
+                <!-- 匯入 JSON -->
+                <label title="匯入備份 (JSON)" class="hidden sm:flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-slate-800/80 hover:bg-slate-700 text-slate-300 border border-slate-700 transition cursor-pointer">
+                    <i class="fa-solid fa-upload"></i>
+                    <span class="hidden md:inline">匯入</span>
+                    <input type="file" id="importFileInput" accept=".json" class="hidden" onchange="importData(event)">
+                </label>
+                <!-- 手機版選單觸發（備份功能） -->
+                <button onclick="toggleMobileBackupMenu()" class="sm:hidden p-2 rounded-lg bg-slate-800 text-slate-300 border border-slate-700" title="資料備份">
+                    <i class="fa-solid fa-ellipsis-vertical w-4"></i>
+                </button>
+                <!-- 新增車模按鈕 -->
+                <button onclick="openModal()" class="flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-lg text-sm font-bold bg-red-600 hover:bg-red-500 active:scale-95 text-white shadow-lg shadow-red-900/40 transition">
+                    <i class="fa-solid fa-plus"></i>
+                    <span>新增車模</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- 手機版備份下拉列 -->
+        <div id="mobileBackupMenu" class="hidden sm:hidden border-t border-showroom-border bg-showroom-card px-4 py-3 flex items-center justify-around gap-3">
+            <button onclick="exportData(); toggleMobileBackupMenu();" class="flex-1 flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-medium bg-slate-800 text-slate-200 border border-slate-700">
+                <i class="fa-solid fa-download"></i> 匯出備份 (JSON)
+            </button>
+            <label class="flex-1 flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-medium bg-slate-800 text-slate-200 border border-slate-700 cursor-pointer">
+                <i class="fa-solid fa-upload"></i> 匯入備份
+                <input type="file" accept=".json" class="hidden" onchange="importData(event); toggleMobileBackupMenu();">
+            </label>
+        </div>
+    </header>
+
+    <!-- 主內容區 -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- 1. 頂部統計儀表板 (Dashboard Summary) -->
+        <section aria-label="收藏統計數據" class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <!-- 總收錄 -->
+            <div class="bg-showroom-card border border-showroom-border rounded-2xl p-4 sm:p-5 flex flex-col justify-between relative overflow-hidden">
+                <div class="flex items-center justify-between text-slate-400 text-xs sm:text-sm font-medium mb-2">
+                    <span>總收錄車款</span>
+                    <i class="fa-solid fa-warehouse text-slate-500"></i>
+                </div>
+                <div class="flex items-baseline gap-2">
+                    <span id="statTotal" class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">0</span>
+                    <span class="text-xs text-slate-500">款</span>
+                </div>
+            </div>
+
+            <!-- 已入手 -->
+            <div class="bg-showroom-card border border-emerald-500/30 rounded-2xl p-4 sm:p-5 flex flex-col justify-between relative overflow-hidden">
+                <div class="absolute -right-4 -top-4 w-16 h-16 bg-emerald-500/10 rounded-full blur-xl"></div>
+                <div class="flex items-center justify-between text-emerald-400 text-xs sm:text-sm font-medium mb-2">
+                    <span>已入手數量</span>
+                    <i class="fa-solid fa-circle-check"></i>
+                </div>
+                <div class="flex items-baseline justify-between gap-2">
+                    <div class="flex items-baseline gap-2">
+                        <span id="statOwned" class="text-2xl sm:text-3xl font-extrabold text-emerald-400 tracking-tight">0</span>
+                        <span class="text-xs text-slate-500">部</span>
+                    </div>
+                    <span id="statOwnedValue" class="text-[11px] font-medium text-emerald-400/80 bg-emerald-500/10 px-2 py-0.5 rounded-full">HK$0</span>
+                </div>
+            </div>
+
+            <!-- 未買 / 願望清單 -->
+            <div class="bg-showroom-card border border-amber-500/30 rounded-2xl p-4 sm:p-5 flex flex-col justify-between relative overflow-hidden">
+                <div class="absolute -right-4 -top-4 w-16 h-16 bg-amber-500/10 rounded-full blur-xl"></div>
+                <div class="flex items-center justify-between text-amber-400 text-xs sm:text-sm font-medium mb-2">
+                    <span>願望清單 / 未買</span>
+                    <i class="fa-solid fa-heart"></i>
+                </div>
+                <div class="flex items-baseline justify-between gap-2">
+                    <div class="flex items-baseline gap-2">
+                        <span id="statWishlist" class="text-2xl sm:text-3xl font-extrabold text-amber-400 tracking-tight">0</span>
+                        <span class="text-xs text-slate-500">部</span>
+                    </div>
+                    <span id="statWishlistValue" class="text-[11px] font-medium text-amber-400/80 bg-amber-500/10 px-2 py-0.5 rounded-full">HK$0</span>
+                </div>
+            </div>
+
+            <!-- 整體完成度 -->
+            <div class="bg-showroom-card border border-showroom-border rounded-2xl p-4 sm:p-5 flex flex-col justify-between">
+                <div class="flex items-center justify-between text-slate-300 text-xs sm:text-sm font-medium mb-2">
+                    <span>整體完成度</span>
+                    <span id="statPercent" class="font-bold text-white">0%</span>
+                </div>
+                <div class="space-y-2">
+                    <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+                        <div id="statProgressBar" class="h-full bg-gradient-to-r from-red-500 via-amber-400 to-emerald-400 rounded-full transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                    <p id="statProgressText" class="text-[11px] text-slate-400 truncate">繼續努力儲齊心頭好！</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- 新增：官方圖搜尋使用提示橫幅（可關閉） -->
+        <div id="officialPhotoTip" class="bg-sky-950/40 border border-sky-500/30 rounded-2xl p-3.5 sm:px-5 flex items-start sm:items-center justify-between gap-3">
+            <div class="flex items-start sm:items-center gap-3 text-xs sm:text-sm text-sky-100/90 leading-relaxed">
+                <span class="w-7 h-7 rounded-lg bg-sky-500/20 text-sky-300 flex items-center justify-center shrink-0 mt-0.5 sm:mt-0">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i>
+                </span>
+                <p>
+                    <strong class="text-sky-300">快速配對 1:64 官方產品圖：</strong>
+                    撳每張車模卡片右下角嘅 <i class="fa-solid fa-magnifying-glass mx-0.5 text-sky-300"></i> 即可自動搜尋官方圖，右鍵「複製圖片網址」（或儲存相片），再撳 <i class="fa-solid fa-camera mx-0.5 text-sky-300"></i> 一鍵貼上或上傳！（如遇網站防盜連無法顯示，建議下載後直接上傳）
+                </p>
+            </div>
+            <button onclick="dismissOfficialTip()" title="關閉提示" class="text-sky-400/70 hover:text-white p-1 shrink-0 transition">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <!-- 2. 搜尋、狀態切換、排序與品牌篩選列 -->
+        <section class="bg-showroom-card border border-showroom-border rounded-2xl p-4 space-y-4">
+            <!-- 上排：搜尋欄 + 狀態切換 + 排序 -->
+            <div class="flex flex-col md:flex-row gap-3">
+                <!-- 即時搜尋 -->
+                <div class="relative flex-1">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                    <input
+                        type="text"
+                        id="searchInput"
+                        oninput="renderGallery()"
+                        placeholder="搜尋車款型號、編號、牌子、顏色、備註..."
+                        class="w-full pl-10 pr-9 py-2.5 bg-showroom-bg border border-showroom-border focus:border-red-500 focus:ring-1 focus:ring-red-500 rounded-xl text-sm text-white placeholder-slate-500 outline-none transition"
+                    >
+                    <button id="clearSearchBtn" onclick="clearSearch()" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs p-1">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+
+                <div class="flex flex-wrap sm:flex-nowrap items-center gap-2.5">
+                    <!-- 狀態篩選按鈕組 -->
+                    <div class="flex bg-showroom-bg p-1 rounded-xl border border-showroom-border w-full sm:w-auto">
+                        <button onclick="setStatusFilter('all')" data-status="all" class="status-tab flex-1 sm:flex-none px-3 py-1.5 rounded-lg text-xs font-semibold transition">全部</button>
+                        <button onclick="setStatusFilter('owned')" data-status="owned" class="status-tab flex-1 sm:flex-none px-3 py-1.5 rounded-lg text-xs font-semibold transition">已入手</button>
+                        <button onclick="setStatusFilter('wishlist')" data-status="wishlist" class="status-tab flex-1 sm:flex-none px-3 py-1.5 rounded-lg text-xs font-semibold transition">未買</button>
+                    </div>
+
+                    <!-- 排序選單 -->
+                    <div class="relative w-full sm:w-auto">
+                        <select id="sortSelect" onchange="renderGallery()" class="w-full sm:w-40 appearance-none bg-showroom-bg border border-showroom-border rounded-xl px-3.5 py-2.5 pr-8 text-xs font-medium text-slate-200 focus:border-red-500 outline-none cursor-pointer">
+                            <option value="newest">最新新增</option>
+                            <option value="brand">按品牌 (A-Z)</option>
+                            <option value="name">按車款名稱</option>
+                            <option value="price_desc">價格由高至低</option>
+                            <option value="price_asc">價格由低至高</option>
+                        </select>
+                        <i class="fa-solid fa-chevron-down absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 text-[10px] pointer-events-none"></i>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 下排：品牌篩選標籤 (支援橫向滑動) -->
+            <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1" id="brandFilterContainer">
+                <!-- 由 JS 動態生成 -->
+            </div>
+        </section>
+
+        <!-- 3. 結果數量提示 -->
+        <div class="flex items-center justify-between px-1">
+            <p class="text-xs text-slate-400">
+                顯示 <span id="showingCount" class="font-bold text-slate-200">0</span> 部車模
+                <span id="activeFilterText" class="ml-1 text-slate-500"></span>
+            </p>
+            <button onclick="resetFilters()" id="resetFiltersBtn" class="hidden text-xs text-red-400 hover:text-red-300 font-medium transition">
+                <i class="fa-solid fa-rotate-left mr-1"></i>重設所有篩選
+            </button>
+        </div>
+
+        <!-- 4. 車模卡片網格 (Gallery Grid) -->
+        <section id="carGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5 pb-12">
+            <!-- 由 JS 動態渲染 -->
+        </section>
+
+        <!-- 空狀態提示 -->
+        <div id="emptyState" class="hidden py-20 text-center space-y-4">
+            <div class="w-20 h-20 mx-auto rounded-full bg-showroom-card border border-showroom-border flex items-center justify-center text-slate-600 text-3xl">
+                <i class="fa-solid fa-car-burst"></i>
+            </div>
+            <div>
+                <h3 class="text-lg font-bold text-slate-200">搵唔到相關車模</h3>
+                <p class="text-sm text-slate-400 mt-1">試下轉第二個搜尋字眼、品牌篩選，或者新增一部新車模！</p>
+            </div>
+            <button onclick="resetFilters()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm font-medium text-white border border-slate-700 transition">
+                顯示全部車模
+            </button>
+        </div>
+    </main>
+
+    <!-- 頁尾 -->
+    <footer class="border-t border-showroom-border py-5 text-center text-xs text-slate-500">
+        <p>1:64 車模收藏管理 Web App • 所有資料自動儲存於本機瀏覽器 (localStorage)</p>
+    </footer>
+
+    <!-- 新增 / 編輯車模 Modal -->
+    <div id="carModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4">
+        <!-- 背景遮罩 -->
+        <div class="absolute inset-0 bg-black/75 backdrop-blur-sm" onclick="closeModal()"></div>
+
+        <!-- 彈出視窗主體 -->
+        <div class="relative w-full max-w-lg bg-showroom-card border border-showroom-border rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+            <!-- Modal 標題 -->
+            <div class="px-5 py-4 border-b border-showroom-border flex items-center justify-between bg-slate-900/50">
+                <h2 id="modalTitle" class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+                    <i class="fa-solid fa-plus-circle text-red-500"></i> 新增車模
+                </h2>
+                <button onclick="closeModal()" class="w-8 h-8 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center transition">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <!-- 表單內容 -->
+            <form id="carForm" onsubmit="handleFormSubmit(event)" class="p-5 space-y-4 overflow-y-auto">
+                <input type="hidden" id="carId">
+
+                <!-- 品牌選擇 + 自訂新品牌 -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-300 mb-1.5">品牌 <span class="text-red-400">*</span></label>
+                        <select id="carBrandSelect" onchange="toggleCustomBrandInput()" class="w-full bg-showroom-bg border border-showroom-border rounded-xl px-3 py-2.5 text-sm text-white focus:border-red-500 outline-none">
+                            <!-- 由 JS 動態填入 -->
+                        </select>
+                        <input
+                            type="text"
+                            id="carBrandCustom"
+                            placeholder="輸入新品牌名稱..."
+                            class="hidden mt-2 w-full bg-showroom-bg border border-red-500/60 rounded-xl px-3 py-2 text-sm text-white focus:border-red-500 outline-none"
+                        >
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-300 mb-1.5">入手狀態</label>
+                        <div class="grid grid-cols-2 gap-2">
+                            <label class="cursor-pointer">
+                                <input type="radio" name="carStatus" value="wishlist" class="peer hidden" checked>
+                                <div class="text-center py-2.5 rounded-xl border border-showroom-border bg-showroom-bg text-xs font-semibold text-slate-400 peer-checked:border-amber-500 peer-checked:bg-amber-500/15 peer-checked:text-amber-300 transition">
+                                    <i class="fa-regular fa-heart mr-1"></i> 未買
+                                </div>
+                            </label>
+                            <label class="cursor-pointer">
+                                <input type="radio" name="carStatus" value="owned" class="peer hidden">
+                                <div class="text-center py-2.5 rounded-xl border border-showroom-border bg-showroom-bg text-xs font-semibold text-slate-400 peer-checked:border-emerald-500 peer-checked:bg-emerald-500/15 peer-checked:text-emerald-300 transition">
+                                    <i class="fa-solid fa-check mr-1"></i> 已入手
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 車款名稱 -->
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1.5">車款名稱 / 型號 <span class="text-red-400">*</span></label>
+                    <input type="text" id="carName" required placeholder="例如：Nissan Skyline GT-R (R33) V-Spec" class="w-full bg-showroom-bg border border-showroom-border rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-red-500 outline-none">
+                </div>
+
+                <!-- 編號、顏色、價錢 -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-300 mb-1.5">編號 / 系列</label>
+                        <input type="text" id="carCode" placeholder="例：LV-N191a" class="w-full bg-showroom-bg border border-showroom-border rounded-xl px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:border-red-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-300 mb-1.5">顏色 / 塗裝</label>
+                        <input type="text" id="carColor" placeholder="例：午夜紫 / 白色" class="w-full bg-showroom-bg border border-showroom-border rounded-xl px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:border-red-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-300 mb-1.5">價錢 (HK$)</label>
+                        <input type="number" id="carPrice" min="0" step="1" placeholder="例：180" class="w-full bg-showroom-bg border border-showroom-border rounded-xl px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:border-red-500 outline-none">
+                    </div>
+                </div>
+
+                <!-- 圖片網址或本地上傳 -->
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <label class="block text-xs font-semibold text-slate-300">1:64 官方圖片 / 實物相片</label>
+                        <button type="button" onclick="searchOfficialPhotoFromModal()" class="text-[11px] font-semibold text-sky-400 hover:text-sky-300 flex items-center gap-1 transition">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                            <span>搜尋官方圖</span>
+                        </button>
+                    </div>
+                    <div class="flex gap-2">
+                        <input type="url" id="carImageUrl" oninput="previewImageUrl()" placeholder="https://... (貼上官方圖片網址，或留空使用預設卡)" class="flex-1 bg-showroom-bg border border-showroom-border rounded-xl px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-red-500 outline-none">
+                        <label class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 flex items-center gap-1.5 cursor-pointer shrink-0 transition">
+                            <i class="fa-solid fa-camera"></i>
+                            <span>上傳</span>
+                            <input type="file" id="carImageFile" accept="image/*" class="hidden" onchange="handleImageUpload(event)">
+                        </label>
+                    </div>
+                    <!-- 圖片預覽區 -->
+                    <div id="imagePreviewWrap" class="hidden relative rounded-xl overflow-hidden border border-showroom-border bg-black/40 h-32 flex items-center justify-center">
+                        <img id="imagePreview" src="" alt="預覽圖片" class="max-h-full max-w-full object-contain">
+                        <button type="button" onclick="clearImage()" class="absolute top-2 right-2 w-6 h-6 rounded-full bg-black/70 hover:bg-red-600 text-white text-xs flex items-center justify-center transition">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 備註 -->
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1.5">備註（例如：喺邊間鋪買、限量版、盒況）</label>
+                    <textarea id="carNotes" rows="2" placeholder="輸入你的收藏備註..." class="w-full bg-showroom-bg border border-showroom-border rounded-xl px-3.5 py-2 text-sm text-white placeholder-slate-500 focus:border-red-500 outline-none resize-none"></textarea>
+                </div>
+
+                <!-- 按鈕列 -->
+                <div class="pt-2 flex items-center justify-end gap-3 border-t border-showroom-border">
+                    <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition">取消</button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-bold bg-red-600 hover:bg-red-500 text-white shadow-lg shadow-red-900/30 transition">
+                        <i class="fa-solid fa-floppy-disk mr-1.5"></i>儲存車模
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 刪除確認 Modal (避免使用 confirm()) -->
+    <div id="deleteModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4">
+        <div class="absolute inset-0 bg-black/75 backdrop-blur-sm" onclick="closeDeleteModal()"></div>
+        <div class="relative w-full max-w-sm bg-showroom-card border border-showroom-border rounded-2xl p-5 shadow-2xl space-y-4">
+            <div class="flex items-start gap-3">
+                <div class="w-10 h-10 rounded-full bg-red-500/15 text-red-400 flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                </div>
+                <div>
+                    <h3 class="font-bold text-white">確定要刪除這部車模？</h3>
+                    <p id="deleteCarName" class="text-xs text-slate-400 mt-1">刪除後將無法復原。</p>
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button onclick="closeDeleteModal()" class="px-4 py-2 rounded-xl text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 transition">取消</button>
+                <button onclick="confirmDelete()" class="px-4 py-2 rounded-xl text-xs font-bold bg-red-600 hover:bg-red-500 text-white transition">確認刪除</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 全螢幕放大睇相 Lightbox Modal -->
+    <div id="lightboxModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 sm:p-8" onclick="closeLightbox()">
+        <div class="absolute inset-0 bg-black/90 backdrop-blur-md"></div>
+        <div class="relative max-w-4xl w-full flex flex-col items-center gap-4" onclick="event.stopPropagation()">
+            <button onclick="closeLightbox()" class="self-end w-9 h-9 rounded-full bg-slate-800/80 hover:bg-slate-700 text-white flex items-center justify-center transition">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+            <img id="lightboxImg" src="" alt="放大相片" class="max-h-[70vh] w-auto max-w-full object-contain rounded-2xl border border-showroom-border shadow-2xl bg-showroom-card">
+            <div class="text-center space-y-1">
+                <p id="lightboxTitle" class="text-base sm:text-lg font-bold text-white"></p>
+                <p id="lightboxMeta" class="text-xs text-slate-400"></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- 隱藏的快速換相檔案選擇器 -->
+    <input type="file" id="quickImageUploadInput" accept="image/*" class="hidden" onchange="handleQuickImageUpload(event)">
+
+    <!-- 通知 Toast -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+        <div class="bg-slate-900 border border-slate-700 text-white px-4 py-3 rounded-xl shadow-2xl flex items-center gap-2.5 text-sm font-medium">
+            <i id="toastIcon" class="fa-solid fa-circle-check text-emerald-400"></i>
+            <span id="toastMessage">已完成</span>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. 常數與預設資料 (Pre-populated Sample Data)
+        // ==========================================
+        const STORAGE_KEY = 'diecast_164_collection_hk_v1';
+        const DEFAULT_BRANDS = [
+            'Tomytec (TLV)',
+            'Pop Race',
+            'AR Box',
+            'Mini GT',
+            'Inno64',
+            'Tarmac Works',
+            'Hot Wheels'
+        ];
+
+        // 品牌專屬主題色（用於標籤及無圖片時的精緻佔位區塊）
+        const BRAND_STYLES = {
+            'Tomytec (TLV)': { bg: 'from-amber-600/20 to-orange-900/30', badge: 'bg-amber-500/20 text-amber-300 border-amber-500/40', icon: 'text-amber-400/70' },
+            'Pop Race':      { bg: 'from-fuchsia-600/20 to-purple-900/30', badge: 'bg-fuchsia-500/20 text-fuchsia-300 border-fuchsia-500/40', icon: 'text-fuchsia-400/70' },
+            'AR Box':        { bg: 'from-cyan-600/20 to-blue-900/30', badge: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40', icon: 'text-cyan-400/70' },
+            'Mini GT':       { bg: 'from-emerald-600/20 to-teal-900/30', badge: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40', icon: 'text-emerald-400/70' },
+            'Inno64':        { bg: 'from-red-600/20 to-rose-900/30', badge: 'bg-red-500/20 text-red-300 border-red-500/40', icon: 'text-red-400/70' },
+            'Tarmac Works':  { bg: 'from-sky-600/20 to-indigo-900/30', badge: 'bg-sky-500/20 text-sky-300 border-sky-500/40', icon: 'text-sky-400/70' },
+            'Hot Wheels':    { bg: 'from-orange-600/20 to-red-900/30', badge: 'bg-orange-500/20 text-orange-300 border-orange-500/40', icon: 'text-orange-400/70' },
+            'default':       { bg: 'from-slate-600/20 to-slate-900/40', badge: 'bg-slate-700/60 text-slate-200 border-slate-600', icon: 'text-slate-400/70' }
+        };
+
+        // 12 款經典熱門 1:64 預設車模
+        const SAMPLE_CARS = [
+            {
+                id: 'sample-1',
+                brand: 'Tomytec (TLV)',
+                name: 'Isuzu Erga 日野巴士 (東武/國際興業塗裝)',
+                code: 'LV-N245a',
+                color: '銀灰 / 綠間',
+                price: 580,
+                status: 'owned',
+                image: '',
+                notes: '經典日本路線巴士，細節極高，已放喺展示櫃最上層。',
+                createdAt: 1730000001000
+            },
+            {
+                id: 'sample-2',
+                brand: 'Tomytec (TLV)',
+                name: 'Nissan Skyline GT-R (R33) V-Spec',
+                code: 'LV-N191a',
+                color: '午夜紫 (Midnight Purple)',
+                price: 290,
+                status: 'owned',
+                image: '',
+                notes: '喺旺角信和中心入手，盒況完美。',
+                createdAt: 1730000002000
+            },
+            {
+                id: 'sample-3',
+                brand: 'Tomytec (TLV)',
+                name: 'Nissan Fairlady Z Version ST (RZ34)',
+                code: 'LV-N280a',
+                color: '亮黃 / 黑頂',
+                price: 245,
+                status: 'wishlist',
+                image: '',
+                notes: '等緊特價入手。',
+                createdAt: 1730000003000
+            },
+            {
+                id: 'sample-4',
+                brand: 'Pop Race',
+                name: 'Nissan Skyline GT-R (R32) Pandem',
+                code: 'PR640042',
+                color: '金屬藍 / 寬體',
+                price: 165,
+                status: 'owned',
+                image: '',
+                notes: '頭冚可開，引擎室造工唔錯。',
+                createdAt: 1730000004000
+            },
+            {
+                id: 'sample-5',
+                brand: 'Pop Race',
+                name: 'Toyota GR Supra (A90) HKS 塗裝',
+                code: 'PR640065',
+                color: 'HKS 黑紫綠拉花',
+                price: 185,
+                status: 'wishlist',
+                image: '',
+                notes: '香港限量版，要去現時點搵下仲有冇貨。',
+                createdAt: 1730000005000
+            },
+            {
+                id: 'sample-6',
+                brand: 'Pop Race',
+                name: 'Honda Civic Type R (FL5)',
+                code: 'PR640088',
+                color: '冠軍白 (Championship White)',
+                price: 155,
+                status: 'owned',
+                image: '',
+                notes: '線條好準，尾翼唔會歪。',
+                createdAt: 1730000006000
+            },
+            {
+                id: 'pr-extra-1',
+                brand: 'Pop Race',
+                name: 'Nissan Skyline GT-R (R33) V-Spec',
+                code: 'PR640014',
+                color: '午夜紫 (Midnight Purple)',
+                price: 165,
+                status: 'wishlist',
+                image: '',
+                notes: 'Pop Race 經典 R33 系列，漆面光澤度高。',
+                createdAt: 1730000021000
+            },
+            {
+                id: 'pr-extra-2',
+                brand: 'Pop Race',
+                name: 'Nissan Skyline GT-R (R34) Top Secret',
+                code: 'PR640052',
+                color: '金色 (Top Secret Gold)',
+                price: 195,
+                status: 'wishlist',
+                image: '',
+                notes: '頭冚可開，RB26 引擎細節豐富。',
+                createdAt: 1730000022000
+            },
+            {
+                id: 'pr-extra-3',
+                brand: 'Pop Race',
+                name: 'Nissan Skyline GT-R (R32) Nismo Group A',
+                code: 'PR640031',
+                color: 'Calsonic 藍色賽車塗裝',
+                price: 185,
+                status: 'wishlist',
+                image: '',
+                notes: '東瀛戰神經典 Group A 拉花。',
+                createdAt: 1730000023000
+            },
+            {
+                id: 'pr-extra-4',
+                brand: 'Pop Race',
+                name: 'Nissan Skyline 2000 GT-R (KPGC110) Kenmeri',
+                code: 'PR640079',
+                color: '銀灰色 / 寬體改裝',
+                price: 170,
+                status: 'wishlist',
+                image: '',
+                notes: '復古 JDM 必儲款。',
+                createdAt: 1730000024000
+            },
+            {
+                id: 'pr-extra-5',
+                brand: 'Pop Race',
+                name: 'Toyota GR Yaris Pandem',
+                code: 'PR640028',
+                color: '珍珠白 / 黑頂',
+                price: 158,
+                status: 'wishlist',
+                image: '',
+                notes: 'Pandem 寬體小鋼炮，比例紮實。',
+                createdAt: 1730000025000
+            },
+            {
+                id: 'pr-extra-6',
+                brand: 'Pop Race',
+                name: 'Toyota GR Supra (A90) Pandem',
+                code: 'PR640039',
+                color: '金屬紅',
+                price: 168,
+                status: 'wishlist',
+                image: '',
+                notes: '頭尾燈獨立件，整體完成度高。',
+                createdAt: 1730000026000
+            },
+            {
+                id: 'pr-extra-7',
+                brand: 'Pop Race',
+                name: 'Toyota AE86 Sprinter Trueno Drift',
+                code: 'PR640095',
+                color: '熊貓黑白 / 改裝鈴',
+                price: 165,
+                status: 'wishlist',
+                image: '',
+                notes: '頭燈可開關設計，經典飄移塗裝。',
+                createdAt: 1730000027000
+            },
+            {
+                id: 'pr-extra-8',
+                brand: 'Pop Race',
+                name: 'Honda Civic Type R (FK8) Spoon',
+                code: 'PR640047',
+                color: '黃藍 Spoon Sports 塗裝',
+                price: 180,
+                status: 'wishlist',
+                image: '',
+                notes: 'Spoon 經典配色，人氣極高。',
+                createdAt: 1730000028000
+            },
+            {
+                id: 'pr-extra-9',
+                brand: 'Pop Race',
+                name: 'Honda NSX (NA1) Widebody',
+                code: 'PR640091',
+                color: '冠軍白 / 紅章',
+                price: 178,
+                status: 'wishlist',
+                image: '',
+                notes: '後置引擎蓋可開啟。',
+                createdAt: 1730000029000
+            },
+            {
+                id: 'pr-extra-10',
+                brand: 'Pop Race',
+                name: 'Mazda RX-7 (FD3S) RE Amemiya',
+                code: 'PR640072',
+                color: '天藍色 / 賽車拉花',
+                price: 188,
+                status: 'wishlist',
+                image: '',
+                notes: '雨宮大包圍寬體造型超帥。',
+                createdAt: 1730000030000
+            },
+            {
+                id: 'pr-extra-11',
+                brand: 'Pop Race',
+                name: 'Porsche 911 (964) Singer DLS',
+                code: 'PR640022',
+                color: '海灣藍 (Gulf Blue)',
+                price: 185,
+                status: 'wishlist',
+                image: '',
+                notes: 'Singer 手工復刻經典，線條極優雅。',
+                createdAt: 1730000031000
+            },
+            {
+                id: 'pr-extra-12',
+                brand: 'Pop Race',
+                name: 'Porsche 911 (964) Singer Targa',
+                code: 'PR640061',
+                color: '墨綠色 (British Racing Green)',
+                price: 190,
+                status: 'wishlist',
+                image: '',
+                notes: '開篷內裝細節造工出色。',
+                createdAt: 1730000032000
+            },
+            {
+                id: 'pr-extra-13',
+                brand: 'Pop Race',
+                name: 'Porsche 911 (993) RWB',
+                code: 'PR640084',
+                color: '啞黑 / 金色輪圈',
+                price: 198,
+                status: 'wishlist',
+                image: '',
+                notes: '超誇張大尾翼，氣場滿分。',
+                createdAt: 1730000033000
+            },
+            {
+                id: 'pr-extra-14',
+                brand: 'Pop Race',
+                name: 'Aston Martin Vantage GT3',
+                code: 'PR640055',
+                color: '螢光綠 / 黑',
+                price: 175,
+                status: 'wishlist',
+                image: '',
+                notes: 'GT3 賽車空力套件還原度高。',
+                createdAt: 1730000034000
+            },
+            {
+                id: 'pr-extra-15',
+                brand: 'Pop Race',
+                name: 'Mercedes-AMG CLK GTR',
+                code: 'PR640099',
+                color: '經典銀色 (D2 塗裝)',
+                price: 215,
+                status: 'wishlist',
+                image: '',
+                notes: '後車殼可拆卸展示 V12 引擎。',
+                createdAt: 1730000035000
+            },
+            {
+                id: 'pr-extra-16',
+                brand: 'Pop Race',
+                name: 'Mitsubishi Lancer Evolution IV',
+                code: 'PR640068',
+                color: '拉力紅 / 白色輪圈',
+                price: 168,
+                status: 'wishlist',
+                image: '',
+                notes: '經典 Evo IV，頭泵把霧燈夠大隻。',
+                createdAt: 1730000036000
+            },
+            {
+                id: 'pr-extra-17',
+                brand: 'Pop Race',
+                name: 'Subaru Impreza WRX STI (GC8)',
+                code: 'PR640076',
+                color: '拉力藍 / 金鈴',
+                price: 168,
+                status: 'wishlist',
+                image: '',
+                notes: '555 經典色調，與 Evo IV 絕配。',
+                createdAt: 1730000037000
+            },
+            {
+                id: 'pr-extra-18',
+                brand: 'Pop Race',
+                name: 'Audi R8 LMS GT3 Evo II',
+                code: 'PR640044',
+                color: '香港賽車節塗裝',
+                price: 185,
+                status: 'wishlist',
+                image: '',
+                notes: '香港主題塗裝，極具收藏價值。',
+                createdAt: 1730000038000
+            },
+            {
+                id: 'pr-extra-19',
+                brand: 'Pop Race',
+                name: 'Lamborghini Countach LPI 800-4',
+                code: 'PR640093',
+                color: '珍珠白',
+                price: 190,
+                status: 'wishlist',
+                image: '',
+                notes: '新世代林寶經典致敬款。',
+                createdAt: 1730000039000
+            },
+            {
+                id: 'pr-extra-20',
+                brand: 'Pop Race',
+                name: 'Datsun 240Z Pandem',
+                code: 'PR640058',
+                color: '橙色 / 黑頭冚',
+                price: 162,
+                status: 'wishlist',
+                image: '',
+                notes: '惡魔 Z 改裝風格，外拋沙板超有型。',
+                createdAt: 1730000040000
+            },
+            {
+                id: 'sample-7',
+                brand: 'AR Box',
+                name: 'Mazda RX-7 (FD3S) Spirit R',
+                code: 'ARB-012',
+                color: '金屬灰',
+                price: 198,
+                status: 'owned',
+                image: '',
+                notes: '頭燈可以手動升降！好玩。',
+                createdAt: 1730000007000
+            },
+            {
+                id: 'sample-8',
+                brand: 'AR Box',
+                name: 'Porsche 911 (993) GT2',
+                code: 'ARB-024',
+                color: '賽車紅',
+                price: 210,
+                status: 'wishlist',
+                image: '',
+                notes: '993 寬體氣場好強，列入必買清單。',
+                createdAt: 1730000008000
+            },
+            {
+                id: 'sample-9',
+                brand: 'AR Box',
+                name: 'Mitsubishi Lancer Evolution VI TME',
+                code: 'ARB-031',
+                color: '珍珠白 / 紅拉花',
+                price: 188,
+                status: 'wishlist',
+                image: '',
+                notes: 'Tommi Makinen Edition 經典拉力回憶。',
+                createdAt: 1730000009000
+            },
+            {
+                id: 'sample-10',
+                brand: 'Mini GT',
+                name: 'Nissan GT-R Nismo GT3 (KCMG)',
+                code: 'MGT00412',
+                color: '藍銀賽車塗裝',
+                price: 120,
+                status: 'owned',
+                image: '',
+                notes: '性價比超高，推車順暢。',
+                createdAt: 1730000010000
+            },
+            {
+                id: 'sample-11',
+                brand: 'Inno64',
+                name: 'Honda Civic (EF9) No Good Racing',
+                code: 'IN64-EF9-NGR',
+                color: '紅白黑街車塗裝',
+                price: 175,
+                status: 'wishlist',
+                image: '',
+                notes: '大阪環狀線必儲款。',
+                createdAt: 1730000011000
+            },
+            {
+                id: 'sample-12',
+                brand: 'Tarmac Works',
+                name: 'Mercedes-AMG GT3 香港賽車節版',
+                code: 'TW-AMG-HK',
+                color: '啞黑 / 金色',
+                price: 190,
+                status: 'owned',
+                image: '',
+                notes: '連亞加力展示盒，好易疊放。',
+                createdAt: 1730000012000
+            }
+        ];
+
+        // ==========================================
+        // 2. 狀態管理
+        // ==========================================
+        let cars = [];
+        let activeBrand = '全部';
+        let activeStatus = 'all'; // 'all' | 'owned' | 'wishlist'
+        let deleteTargetId = null;
+        let quickUploadTargetId = null;
+        let uploadedImageData = ''; // 暫存上傳的 Base64 圖片
+
+        // 初始化
+        window.onload = function () {
+            loadFromStorage();
+            if (localStorage.getItem('hide_official_photo_tip_v1') === '1') {
+                const tip = document.getElementById('officialPhotoTip');
+                if (tip) tip.classList.add('hidden');
+            }
+            updateStatusTabUI();
+            renderBrandFilters();
+            renderGallery();
+        };
+
+        // 關閉官方圖提示橫幅
+        function dismissOfficialTip() {
+            const tip = document.getElementById('officialPhotoTip');
+            if (tip) tip.classList.add('hidden');
+            try {
+                localStorage.setItem('hide_official_photo_tip_v1', '1');
+            } catch (err) {}
+        }
+
+        // 開啟 Google 圖片搜尋 1:64 官方產品圖
+        function openOfficialPhotoSearch(brand, code, name) {
+            const parts = [brand, code, name, '1:64', 'official'].filter(Boolean);
+            const query = encodeURIComponent(parts.join(' '));
+            window.open(`https://www.google.com/search?tbm=isch&q=${query}`, '_blank', 'noopener,noreferrer');
+        }
+
+        function searchOfficialPhotoById(id) {
+            const car = cars.find(c => c.id === id);
+            if (!car) return;
+            openOfficialPhotoSearch(car.brand, car.code, car.name);
+        }
+
+        function searchOfficialPhotoFromModal() {
+            let brand = document.getElementById('carBrandSelect').value;
+            if (brand === '__NEW__') {
+                brand = document.getElementById('carBrandCustom').value.trim();
+            }
+            const code = document.getElementById('carCode').value.trim();
+            const name = document.getElementById('carName').value.trim();
+            if (!name && !code) {
+                showToast('請先輸入車款名稱或編號', 'error');
+                return;
+            }
+            openOfficialPhotoSearch(brand, code, name);
+        }
+
+        // 從 localStorage 讀取資料（自動補齊新增的 Pop Race 預設車款）
+        function loadFromStorage() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed) && parsed.length > 0) {
+                        const existingIds = new Set(parsed.map(c => c.id));
+                        const newSamples = SAMPLE_CARS.filter(c => !existingIds.has(c.id));
+                        cars = [...parsed, ...newSamples];
+                        if (newSamples.length > 0) {
+                            saveToStorage();
+                        }
+                        return;
+                    }
+                }
+            } catch (err) {
+                console.error('讀取本機資料失敗：', err);
+            }
+            // 若無資料則載入預設範例
+            cars = [...SAMPLE_CARS];
+            saveToStorage();
+        }
+
+        // 儲存至 localStorage
+        function saveToStorage() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(cars));
+            } catch (err) {
+                console.error('儲存資料失敗（可能圖片過大超過瀏覽器容量上限）：', err);
+                showToast('儲存失敗：瀏覽器空間不足，建議改用圖片網址', 'error');
+            }
+        }
+
+        // 取得所有品牌列表（預設 + 使用者自訂）
+        function getAllBrands() {
+            const set = new Set(DEFAULT_BRANDS);
+            cars.forEach(c => {
+                if (c.brand && c.brand.trim()) set.add(c.brand.trim());
+            });
+            return Array.from(set);
+        }
+
+        function getBrandStyle(brand) {
+            return BRAND_STYLES[brand] || BRAND_STYLES['default'];
+        }
+
+        // ==========================================
+        // 3. 統計儀表板更新
+        // ==========================================
+        function updateDashboard() {
+            const total = cars.length;
+            const ownedCars = cars.filter(c => c.status === 'owned');
+            const wishlistCars = cars.filter(c => c.status !== 'owned');
+            const owned = ownedCars.length;
+            const wishlist = wishlistCars.length;
+            const percent = total === 0 ? 0 : Math.round((owned / total) * 100);
+
+            const ownedValue = ownedCars.reduce((sum, c) => sum + (Number(c.price) || 0), 0);
+            const wishlistValue = wishlistCars.reduce((sum, c) => sum + (Number(c.price) || 0), 0);
+
+            document.getElementById('statTotal').textContent = total;
+            document.getElementById('statOwned').textContent = owned;
+            document.getElementById('statWishlist').textContent = wishlist;
+            document.getElementById('statPercent').textContent = percent + '%';
+            document.getElementById('statProgressBar').style.width = percent + '%';
+            document.getElementById('statOwnedValue').textContent = `HK$${ownedValue.toLocaleString()}`;
+            document.getElementById('statWishlistValue').textContent = `HK$${wishlistValue.toLocaleString()}`;
+
+            const progressText = document.getElementById('statProgressText');
+            if (total === 0) {
+                progressText.textContent = '快啲新增你嘅第一部 1:64 車模！';
+            } else if (percent === 100) {
+                progressText.textContent = '大滿足！清單入面嘅車模已經全部入手！';
+            } else if (percent >= 70) {
+                progressText.textContent = `仲爭 ${wishlist} 部就達成 100% 收藏！`;
+            } else {
+                progressText.textContent = `已入手 ${owned} / ${total} 部心頭好`;
+            }
+        }
+
+        // ==========================================
+        // 4. 品牌篩選與狀態切換
+        // ==========================================
+        function renderBrandFilters() {
+            const container = document.getElementById('brandFilterContainer');
+            const allBrands = getAllBrands();
+            const counts = { '全部': cars.length };
+            cars.forEach(c => {
+                counts[c.brand] = (counts[c.brand] || 0) + 1;
+            });
+
+            // 確保目前選擇的品牌仍然存在，否則重設回「全部」
+            if (activeBrand !== '全部' && !allBrands.includes(activeBrand)) {
+                activeBrand = '全部';
+            }
+
+            const chips = ['全部', ...allBrands].map(brand => {
+                const isActive = activeBrand === brand;
+                const count = counts[brand] || 0;
+                const activeClass = isActive
+                    ? 'bg-red-600 text-white border-red-500 shadow-md shadow-red-900/30'
+                    : 'bg-showroom-bg text-slate-300 border-showroom-border hover:border-slate-500 hover:text-white';
+                return `
+                    <button
+                        onclick="setBrandFilter('${escapeHtml(brand).replace(/'/g, "\\'")}')"
+                        class="shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold border transition flex items-center gap-1.5 ${activeClass}"
+                    >
+                        <span>${escapeHtml(brand)}</span>
+                        <span class="text-[10px] px-1.5 py-0.2 rounded-full ${isActive ? 'bg-black/25 text-white' : 'bg-slate-800 text-slate-400'}">${count}</span>
+                    </button>
+                `;
+            }).join('');
+
+            container.innerHTML = chips;
+        }
+
+        function setBrandFilter(brand) {
+            activeBrand = brand;
+            renderBrandFilters();
+            renderGallery();
+        }
+
+        function setStatusFilter(status) {
+            activeStatus = status;
+            updateStatusTabUI();
+            renderGallery();
+        }
+
+        function updateStatusTabUI() {
+            document.querySelectorAll('.status-tab').forEach(btn => {
+                const isActive = btn.dataset.status === activeStatus;
+                if (isActive) {
+                    if (activeStatus === 'owned') {
+                        btn.className = 'status-tab flex-1 sm:flex-none px-3 py-1.5 rounded-lg text-xs font-bold transition bg-emerald-600/20 text-emerald-300 border border-emerald-500/40';
+                    } else if (activeStatus === 'wishlist') {
+                        btn.className = 'status-tab flex-1 sm:flex-none px-3 py-1.5 rounded-lg text-xs font-bold transition bg-amber-600/20 text-amber-300 border border-amber-500/40';
+                    } else {
+                        btn.className = 'status-tab flex-1 sm:flex-none px-3 py-1.5 rounded-lg text-xs font-bold transition bg-slate-700 text-white border border-slate-600';
+                    }
+                } else {
+                    btn.className = 'status-tab flex-1 sm:flex-none px-3 py-1.5 rounded-lg text-xs font-semibold transition text-slate-400 hover:text-slate-200 border border-transparent';
+                }
+            });
+        }
+
+        function clearSearch() {
+            document.getElementById('searchInput').value = '';
+            renderGallery();
+        }
+
+        function resetFilters() {
+            document.getElementById('searchInput').value = '';
+            activeBrand = '全部';
+            activeStatus = 'all';
+            document.getElementById('sortSelect').value = 'newest';
+            updateStatusTabUI();
+            renderBrandFilters();
+            renderGallery();
+        }
+
+        // ==========================================
+        // 5. 渲染車模卡片網格
+        // ==========================================
+        function renderGallery() {
+            updateDashboard();
+
+            const query = document.getElementById('searchInput').value.trim().toLowerCase();
+            const sortBy = document.getElementById('sortSelect').value;
+
+            document.getElementById('clearSearchBtn').classList.toggle('hidden', !query);
+
+            // 篩選
+            let filtered = cars.filter(car => {
+                const matchBrand = activeBrand === '全部' || car.brand === activeBrand;
+                const matchStatus = activeStatus === 'all' || car.status === activeStatus;
+                const matchQuery = !query || [
+                    car.name, car.brand, car.code, car.color, car.notes
+                ].some(field => (field || '').toLowerCase().includes(query));
+                return matchBrand && matchStatus && matchQuery;
+            });
+
+            // 排序
+            filtered.sort((a, b) => {
+                if (sortBy === 'brand') return (a.brand || '').localeCompare(b.brand || '');
+                if (sortBy === 'name') return (a.name || '').localeCompare(b.name || '');
+                if (sortBy === 'price_desc') return (Number(b.price) || 0) - (Number(a.price) || 0);
+                if (sortBy === 'price_asc') return (Number(a.price) || 0) - (Number(b.price) || 0);
+                return (b.createdAt || 0) - (a.createdAt || 0);
+            });
+
+            // 更新提示文字
+            document.getElementById('showingCount').textContent = filtered.length;
+            const hasFilter = query || activeBrand !== '全部' || activeStatus !== 'all';
+            document.getElementById('resetFiltersBtn').classList.toggle('hidden', !hasFilter);
+
+            const grid = document.getElementById('carGrid');
+            const emptyState = document.getElementById('emptyState');
+
+            if (filtered.length === 0) {
+                grid.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+            emptyState.classList.add('hidden');
+
+            grid.innerHTML = filtered.map(car => {
+                const isOwned = car.status === 'owned';
+                const style = getBrandStyle(car.brand);
+                const priceDisplay = car.price ? `HK$${Number(car.price).toLocaleString()}` : '未定價';
+
+                // 圖片或精緻佔位圖
+                const imageHtml = car.image
+                    ? `<img src="${escapeHtml(car.image)}" alt="${escapeHtml(car.name)}" onclick="openLightbox('${car.id}')" class="w-full h-full object-cover cursor-zoom-in transition duration-500 group-hover:scale-105" onerror="this.onerror=null; this.parentElement.innerHTML=getPlaceholderHtml('${escapeHtml(car.brand).replace(/'/g, "\\'")}','${escapeHtml(car.code || '1:64').replace(/'/g, "\\'")}', '${car.id}', true);">`
+                    : getPlaceholderHtml(car.brand, car.code || '1:64', car.id, false);
+
+                return `
+                    <article class="group bg-showroom-card hover:bg-showroom-cardHover border ${isOwned ? 'border-emerald-500/40' : 'border-showroom-border'} rounded-2xl overflow-hidden flex flex-col transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-black/40">
+                        <!-- 圖片區 -->
+                        <div class="relative h-44 car-card-img-wrap overflow-hidden border-b border-showroom-border/60">
+                            ${imageHtml}
+
+                            <!-- 左上角品牌標籤 -->
+                            <span class="absolute top-3 left-3 text-[11px] font-bold px-2.5 py-1 rounded-lg border backdrop-blur-md pointer-events-none ${style.badge}">
+                                ${escapeHtml(car.brand)}
+                            </span>
+
+                            <!-- 右上角狀態標章 -->
+                            <span class="absolute top-3 right-3 text-[10px] font-bold px-2 py-1 rounded-full backdrop-blur-md pointer-events-none flex items-center gap-1 ${isOwned ? 'bg-emerald-500/90 text-slate-950 shadow-lg shadow-emerald-900/40' : 'bg-slate-900/80 text-amber-300 border border-amber-500/40'}">
+                                <i class="fa-solid ${isOwned ? 'fa-check' : 'fa-clock'}"></i>
+                                ${isOwned ? '已入手' : '未買'}
+                            </span>
+
+                            <!-- 左下角比例與相片狀態標籤 -->
+                            <div class="absolute bottom-2.5 left-3 flex items-center gap-1.5 pointer-events-none">
+                                <span class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-black/60 text-slate-300 border border-white/10">1:64</span>
+                                ${!car.image ? `<span class="text-[9px] font-medium px-1.5 py-0.5 rounded bg-black/60 text-slate-400 border border-white/10">待補官方圖</span>` : ''}
+                            </div>
+
+                            <!-- 右下角快捷按鈕：搜尋官方圖 + 快速換相 -->
+                            <div class="absolute bottom-2.5 right-2.5 flex items-center gap-1.5 z-10">
+                                <button
+                                    type="button"
+                                    onclick="event.stopPropagation(); searchOfficialPhotoById('${car.id}')"
+                                    title="搜尋 1:64 官方圖"
+                                    class="w-7 h-7 rounded-lg bg-black/65 hover:bg-sky-600 text-sky-200 hover:text-white border border-white/15 backdrop-blur-sm flex items-center justify-center transition"
+                                >
+                                    <i class="fa-solid fa-magnifying-glass text-[11px]"></i>
+                                </button>
+                                <button
+                                    type="button"
+                                    onclick="event.stopPropagation(); triggerQuickImageUpload('${car.id}')"
+                                    title="快速上傳 / 更換相片"
+                                    class="w-7 h-7 rounded-lg bg-black/65 hover:bg-red-600 text-slate-200 hover:text-white border border-white/15 backdrop-blur-sm flex items-center justify-center transition"
+                                >
+                                    <i class="fa-solid fa-camera text-[11px]"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- 內容區 -->
+                        <div class="p-4 flex-1 flex flex-col justify-between gap-3">
+                            <div class="space-y-1.5">
+                                <h3 class="font-bold text-sm sm:text-base text-white leading-snug line-clamp-2" title="${escapeHtml(car.name)}">
+                                    ${escapeHtml(car.name)}
+                                </h3>
+                                <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-400">
+                                    ${car.code ? `<span class="font-mono text-slate-300"><i class="fa-solid fa-hashtag text-[9px] mr-0.5 text-slate-500"></i>${escapeHtml(car.code)}</span>` : ''}
+                                    ${car.color ? `<span><i class="fa-solid fa-palette text-[9px] mr-1 text-slate-500"></i>${escapeHtml(car.color)}</span>` : ''}
+                                </div>
+                                ${car.notes ? `<p class="text-[11px] text-slate-500 line-clamp-2 pt-0.5">${escapeHtml(car.notes)}</p>` : ''}
+                            </div>
+
+                            <!-- 價錢與操作列 -->
+                            <div class="pt-3 border-t border-showroom-border/60 space-y-2.5">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-sm font-extrabold ${car.price ? 'text-white' : 'text-slate-500'}">${priceDisplay}</span>
+                                    <div class="flex items-center gap-1">
+                                        <button type="button" onclick="openModal('${car.id}')" title="編輯車模" class="w-8 h-8 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center transition">
+                                            <i class="fa-solid fa-pen text-xs"></i>
+                                        </button>
+                                        <button type="button" onclick="promptDelete('${car.id}')" title="刪除車模" class="w-8 h-8 rounded-lg hover:bg-red-500/15 text-slate-400 hover:text-red-400 flex items-center justify-center transition">
+                                            <i class="fa-solid fa-trash-can text-xs"></i>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <!-- 一鍵切換已入手 / 未買按鈕 -->
+                                <button
+                                    type="button"
+                                    onclick="toggleOwned('${car.id}')"
+                                    class="w-full py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition active:scale-[0.98] ${
+                                        isOwned
+                                            ? 'bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40'
+                                            : 'bg-slate-800 hover:bg-amber-500/20 text-slate-200 hover:text-amber-300 border border-slate-700 hover:border-amber-500/40'
+                                    }"
+                                >
+                                    <i class="fa-solid ${isOwned ? 'fa-circle-check' : 'fa-circle-plus'}"></i>
+                                    <span>${isOwned ? '已入手（點擊移回未買）' : '標示為已入手'}</span>
+                                </button>
+                            </div>
+                        </div>
+                    </article>
+                `;
+            }).join('');
+        }
+
+        // 無圖片或官方圖防盜連載入失敗時的品牌色塊佔位圖
+        function getPlaceholderHtml(brand, code, carId, isError = false) {
+            const style = getBrandStyle(brand);
+            return `
+                <div class="w-full h-full bg-gradient-to-br ${style.bg} flex flex-col items-center justify-center p-4 select-none text-center">
+                    <i class="fa-solid fa-car-side text-4xl ${style.icon} drop-shadow-md"></i>
+                    <span class="mt-1.5 text-[10px] font-mono tracking-widest uppercase text-slate-300/90">${escapeHtml(code)}</span>
+                    ${isError ? `<span class="mt-1 text-[10px] text-amber-300/90">外部圖片無法載入</span>` : ''}
+                    ${carId ? `
+                        <button
+                            type="button"
+                            onclick="event.stopPropagation(); searchOfficialPhotoById('${carId}')"
+                            class="mt-2 px-2.5 py-1 rounded-full bg-black/45 hover:bg-sky-600/90 text-[10px] font-semibold text-sky-200 hover:text-white border border-white/15 flex items-center gap-1 transition"
+                        >
+                            <i class="fa-solid fa-magnifying-glass text-[9px]"></i>
+                            <span>搜尋官方圖</span>
+                        </button>
+                    ` : ''}
+                </div>
+            `;
+        }
+
+        // Lightbox 全螢幕睇相
+        function openLightbox(id) {
+            const car = cars.find(c => c.id === id);
+            if (!car || !car.image) return;
+            document.getElementById('lightboxImg').src = car.image;
+            document.getElementById('lightboxTitle').textContent = `${car.brand} - ${car.name}`;
+            const metaParts = [car.code, car.color, car.price ? `HK$${Number(car.price).toLocaleString()}` : ''].filter(Boolean);
+            document.getElementById('lightboxMeta').textContent = metaParts.join(' • ');
+            const modal = document.getElementById('lightboxModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeLightbox() {
+            const modal = document.getElementById('lightboxModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // 圖片自動壓縮並轉為 DataURL，避免爆瀏覽器 localStorage 空間
+        function compressImageFile(file, callback) {
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                const img = new Image();
+                img.onload = function () {
+                    const MAX_WIDTH = 900;
+                    let width = img.width;
+                    let height = img.height;
+                    if (width > MAX_WIDTH) {
+                        height = Math.round((height * MAX_WIDTH) / width);
+                        width = MAX_WIDTH;
+                    }
+                    const canvas = document.createElement('canvas');
+                    canvas.width = width;
+                    canvas.height = height;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, width, height);
+                    callback(canvas.toDataURL('image/jpeg', 0.8));
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function triggerQuickImageUpload(id) {
+            quickUploadTargetId = id;
+            const input = document.getElementById('quickImageUploadInput');
+            input.value = '';
+            input.click();
+        }
+
+        function handleQuickImageUpload(event) {
+            const file = event.target.files[0];
+            if (!file || !quickUploadTargetId) return;
+            compressImageFile(file, (dataUrl) => {
+                const car = cars.find(c => c.id === quickUploadTargetId);
+                if (car) {
+                    car.image = dataUrl;
+                    saveToStorage();
+                    renderGallery();
+                    showToast(`已更新「${car.name}」相片！`);
+                }
+                quickUploadTargetId = null;
+            });
+        }
+
+        // 無圖片時的品牌色塊佔位圖
+        function getPlaceholderHtml(brand, code) {
+            const style = getBrandStyle(brand);
+            return `
+                <div class="w-full h-full bg-gradient-to-br ${style.bg} flex flex-col items-center justify-center p-4 select-none">
+                    <i class="fa-solid fa-car-side text-5xl ${style.icon} drop-shadow-md"></i>
+                    <span class="mt-2 text-[10px] font-mono tracking-widest uppercase text-slate-400/80">${escapeHtml(code)}</span>
+                </div>
+            `;
+        }
+
+        // 一鍵切換入手狀態
+        function toggleOwned(id) {
+            const car = cars.find(c => c.id === id);
+            if (!car) return;
+            car.status = car.status === 'owned' ? 'wishlist' : 'owned';
+            saveToStorage();
+            renderGallery();
+            showToast(
+                car.status === 'owned' ? `已將「${car.name}」標示為已入手！` : `已移回願望清單`,
+                car.status === 'owned' ? 'success' : 'info'
+            );
+        }
+
+        // ==========================================
+        // 6. 新增 / 編輯車模 Modal 控制
+        // ==========================================
+        function openModal(editId = null) {
+            const modal = document.getElementById('carModal');
+            const form = document.getElementById('carForm');
+            form.reset();
+            uploadedImageData = '';
+            document.getElementById('imagePreviewWrap').classList.add('hidden');
+            document.getElementById('carBrandCustom').classList.add('hidden');
+
+            // 動態填充品牌下拉選單
+            const brandSelect = document.getElementById('carBrandSelect');
+            const allBrands = getAllBrands();
+            brandSelect.innerHTML = allBrands.map(b => `<option value="${escapeHtml(b)}">${escapeHtml(b)}</option>`).join('') +
+                `<option value="__NEW__">+ 新增自訂品牌...</option>`;
+
+            if (editId) {
+                const car = cars.find(c => c.id === editId);
+                if (!car) return;
+                document.getElementById('modalTitle').innerHTML = '<i class="fa-solid fa-pen-to-square text-red-500"></i> 編輯車模';
+                document.getElementById('carId').value = car.id;
+                brandSelect.value = car.brand;
+                document.getElementById('carName').value = car.name || '';
+                document.getElementById('carCode').value = car.code || '';
+                document.getElementById('carColor').value = car.color || '';
+                document.getElementById('carPrice').value = car.price || '';
+                document.getElementById('carNotes').value = car.notes || '';
+
+                const statusRadio = document.querySelector(`input[name="carStatus"][value="${car.status}"]`);
+                if (statusRadio) statusRadio.checked = true;
+
+                if (car.image) {
+                    if (car.image.startsWith('data:image')) {
+                        uploadedImageData = car.image;
+                        showImagePreview(car.image);
+                    } else {
+                        document.getElementById('carImageUrl').value = car.image;
+                        showImagePreview(car.image);
+                    }
+                }
+            } else {
+                document.getElementById('modalTitle').innerHTML = '<i class="fa-solid fa-plus-circle text-red-500"></i> 新增車模';
+                document.getElementById('carId').value = '';
+                // 若目前正篩選某品牌，預設選取該品牌
+                if (activeBrand !== '全部') {
+                    brandSelect.value = activeBrand;
+                }
+            }
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeModal() {
+            const modal = document.getElementById('carModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function toggleCustomBrandInput() {
+            const val = document.getElementById('carBrandSelect').value;
+            const customInput = document.getElementById('carBrandCustom');
+            if (val === '__NEW__') {
+                customInput.classList.remove('hidden');
+                customInput.focus();
+            } else {
+                customInput.classList.add('hidden');
+            }
+        }
+
+        // 圖片預覽與上傳處理
+        function previewImageUrl() {
+            const url = document.getElementById('carImageUrl').value.trim();
+            if (url) {
+                uploadedImageData = '';
+                showImagePreview(url);
+            } else if (!uploadedImageData) {
+                document.getElementById('imagePreviewWrap').classList.add('hidden');
+            }
+        }
+
+        function handleImageUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            compressImageFile(file, (dataUrl) => {
+                uploadedImageData = dataUrl;
+                document.getElementById('carImageUrl').value = '';
+                showImagePreview(uploadedImageData);
+            });
+        }
+
+        function showImagePreview(src) {
+            document.getElementById('imagePreview').src = src;
+            document.getElementById('imagePreviewWrap').classList.remove('hidden');
+        }
+
+        function clearImage() {
+            uploadedImageData = '';
+            document.getElementById('carImageUrl').value = '';
+            document.getElementById('carImageFile').value = '';
+            document.getElementById('imagePreviewWrap').classList.add('hidden');
+        }
+
+        // 表單送出儲存
+        function handleFormSubmit(event) {
+            event.preventDefault();
+
+            let brand = document.getElementById('carBrandSelect').value;
+            if (brand === '__NEW__') {
+                brand = document.getElementById('carBrandCustom').value.trim();
+                if (!brand) {
+                    showToast('請輸入自訂品牌名稱', 'error');
+                    document.getElementById('carBrandCustom').focus();
+                    return;
+                }
+            }
+
+            const id = document.getElementById('carId').value;
+            const name = document.getElementById('carName').value.trim();
+            const code = document.getElementById('carCode').value.trim();
+            const color = document.getElementById('carColor').value.trim();
+            const price = Number(document.getElementById('carPrice').value) || 0;
+            const status = document.querySelector('input[name="carStatus"]:checked').value;
+            const notes = document.getElementById('carNotes').value.trim();
+            const image = uploadedImageData || document.getElementById('carImageUrl').value.trim();
+
+            if (id) {
+                const idx = cars.findIndex(c => c.id === id);
+                if (idx !== -1) {
+                    cars[idx] = { ...cars[idx], brand, name, code, color, price, status, notes, image };
+                    showToast(`已更新「${name}」`);
+                }
+            } else {
+                const newCar = {
+                    id: 'car-' + Date.now(),
+                    brand, name, code, color, price, status, notes, image,
+                    createdAt: Date.now()
+                };
+                cars.unshift(newCar);
+                showToast(`已新增「${name}」到收藏清單！`);
+            }
+
+            saveToStorage();
+            closeModal();
+            renderBrandFilters();
+            renderGallery();
+        }
+
+        // ==========================================
+        // 7. 刪除確認 Modal
+        // ==========================================
+        function promptDelete(id) {
+            const car = cars.find(c => c.id === id);
+            if (!car) return;
+            deleteTargetId = id;
+            document.getElementById('deleteCarName').textContent = `「${car.brand} - ${car.name}」刪除後將無法復原。`;
+            const modal = document.getElementById('deleteModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeDeleteModal() {
+            deleteTargetId = null;
+            const modal = document.getElementById('deleteModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function confirmDelete() {
+            if (!deleteTargetId) return;
+            cars = cars.filter(c => c.id !== deleteTargetId);
+            saveToStorage();
+            closeDeleteModal();
+            renderBrandFilters();
+            renderGallery();
+            showToast('已刪除車模', 'info');
+        }
+
+        // ==========================================
+        // 8. JSON 匯出與匯入備份
+        // ==========================================
+        function exportData() {
+            const dataStr = JSON.stringify(cars, null, 2);
+            const blob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            const today = new Date().toISOString().slice(0, 10);
+            a.href = url;
+            a.download = `164_diecast_collection_${today}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('已匯出 JSON 備份檔案！');
+        }
+
+        function importData(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                try {
+                    const imported = JSON.parse(e.target.result);
+                    if (!Array.isArray(imported)) {
+                        throw new Error('格式不正確');
+                    }
+                    cars = imported;
+                    saveToStorage();
+                    activeBrand = '全部';
+                    renderBrandFilters();
+                    renderGallery();
+                    showToast(`成功匯入 ${cars.length} 部車模資料！`);
+                } catch (err) {
+                    showToast('匯入失敗：請確認係有效嘅 JSON 備份檔', 'error');
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        function toggleMobileBackupMenu() {
+            document.getElementById('mobileBackupMenu').classList.toggle('hidden');
+        }
+
+        // ==========================================
+        // 9. 工具函式 (Toast & Escape HTML)
+        // ==========================================
+        let toastTimer = null;
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('toast');
+            const icon = document.getElementById('toastIcon');
+            document.getElementById('toastMessage').textContent = message;
+
+            if (type === 'error') {
+                icon.className = 'fa-solid fa-circle-xmark text-red-400';
+            } else if (type === 'info') {
+                icon.className = 'fa-solid fa-circle-info text-sky-400';
+            } else {
+                icon.className = 'fa-solid fa-circle-check text-emerald-400';
+            }
+
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 2600);
+        }
+
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+    </script>
+</body>
+</html>
