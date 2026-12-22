@@ -7,6 +7,8 @@
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ef4444'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='36'%3E%F0%9F%9A%97%3C/text%3E%3C/svg%3E">
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
+    <!-- SheetJS for Excel (.xlsx/.xls/.csv) Import -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
     <!-- Google Fonts: Inter & Noto Sans TC -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -44,7 +46,7 @@
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
         .glass-header {
-            background: rgba(9, 11, 15, 0.85);
+            background: rgba(9, 11, 15, 0.88);
             backdrop-filter: blur(12px);
             -webkit-backdrop-filter: blur(12px);
         }
@@ -57,7 +59,7 @@
 
     <!-- 頂部導航列 -->
     <header class="glass-header sticky top-0 z-30 border-b border-showroom-border">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 min-h-16 py-2 flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-3 min-w-0">
                 <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-red-500 to-rose-700 flex items-center justify-center shadow-lg shadow-red-900/30 shrink-0">
                     <i class="fa-solid fa-car-side text-white text-lg"></i>
@@ -71,51 +73,67 @@
                 </div>
             </div>
 
-            <div class="flex items-center gap-2 shrink-0">
-                <button id="cloudAuthBtn" onclick="openCloudAuthModal()" title="雲端帳號登入與同步" class="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-indigo-900/50 hover:bg-indigo-800/70 text-indigo-200 border border-indigo-500/40 transition">
+            <!-- 桌面 / 平板操作按鈕（避免窄預覽視窗隱藏核心按鈕） -->
+            <div class="hidden sm:flex items-center gap-1.5 flex-wrap justify-end">
+                <button id="cloudAuthBtn" onclick="openCloudAuthModal()" title="雲端帳號登入與同步" class="flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-semibold bg-indigo-950/80 hover:bg-indigo-900 text-indigo-200 border border-indigo-500/40 transition">
+                    <span id="syncDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
                     <i id="cloudAuthIcon" class="fa-solid fa-cloud"></i>
-                    <span id="cloudAuthText" class="hidden sm:inline">雲端登入</span>
+                    <span id="cloudAuthText">雲端登入</span>
                 </button>
-                <button onclick="openBatchPhotoModal()" title="批量配對相片（按編號自動對號）" class="hidden sm:flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-sky-900/50 hover:bg-sky-800/70 text-sky-200 border border-sky-500/40 transition">
+                <button onclick="openBatchPhotoModal()" title="批量配對相片（按編號自動對號）" class="flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-medium bg-sky-950/80 hover:bg-sky-900 text-sky-200 border border-sky-500/40 transition">
                     <i class="fa-solid fa-images"></i>
-                    <span class="hidden md:inline">批量配對相片</span>
+                    <span>批量配對相片</span>
                 </button>
-                <button onclick="exportData()" title="匯出備份 (JSON)" class="hidden sm:flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-slate-800/80 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
-                    <i class="fa-solid fa-download"></i>
-                    <span class="hidden md:inline">匯出 JSON</span>
-                </button>
-                <button onclick="exportCSV()" title="匯出 Excel (CSV)" class="hidden sm:flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-emerald-900/50 hover:bg-emerald-800/70 text-emerald-200 border border-emerald-500/40 transition">
+                <button onclick="exportCSV()" title="匯出 Excel 表格 (CSV)" class="flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-medium bg-emerald-950/80 hover:bg-emerald-900 text-emerald-200 border border-emerald-500/40 transition">
                     <i class="fa-solid fa-file-csv"></i>
-                    <span class="hidden md:inline">匯出 CSV</span>
+                    <span>匯出 CSV</span>
                 </button>
-                <label title="匯入備份 (JSON)" class="hidden sm:flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-slate-800/80 hover:bg-slate-700 text-slate-300 border border-slate-700 transition cursor-pointer">
+                <button onclick="exportData()" title="匯出備份 (JSON)" class="flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-medium bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+                    <i class="fa-solid fa-download"></i>
+                    <span>匯出 JSON</span>
+                </button>
+                <label title="匯入 Excel / CSV / JSON" class="flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-medium bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer">
                     <i class="fa-solid fa-upload"></i>
-                    <span class="hidden md:inline">匯入</span>
-                    <input type="file" id="importFileInput" accept=".json" class="hidden" onchange="importData(event)">
+                    <span>匯入</span>
+                    <input type="file" id="importFileInput" accept=".json,.csv,.xlsx,.xls" class="hidden" onchange="importData(event)">
                 </label>
-                <button onclick="toggleMobileBackupMenu()" class="sm:hidden p-2 rounded-lg bg-slate-800 text-slate-300 border border-slate-700" title="資料備份">
-                    <i class="fa-solid fa-ellipsis-vertical w-4"></i>
-                </button>
-                <button onclick="openModal()" class="flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-lg text-sm font-bold bg-red-600 hover:bg-red-500 active:scale-95 text-white shadow-lg shadow-red-900/40 transition">
+                <button onclick="openModal()" class="flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold bg-red-600 hover:bg-red-500 active:scale-95 text-white shadow-lg shadow-red-900/40 transition">
                     <i class="fa-solid fa-plus"></i>
                     <span>新增車模</span>
                 </button>
             </div>
+
+            <!-- 手機版選單 -->
+            <div class="flex sm:hidden items-center gap-2 shrink-0">
+                <button onclick="openModal()" class="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold bg-red-600 hover:bg-red-500 text-white transition">
+                    <i class="fa-solid fa-plus"></i>
+                    <span>新增</span>
+                </button>
+                <button onclick="toggleMobileBackupMenu()" class="p-2 rounded-lg bg-slate-800 text-slate-200 border border-slate-700" title="更多功能">
+                    <i class="fa-solid fa-ellipsis-vertical w-4"></i>
+                </button>
+            </div>
         </div>
 
-        <div id="mobileBackupMenu" class="hidden sm:hidden border-t border-showroom-border bg-showroom-card px-4 py-3 flex flex-wrap items-center justify-around gap-2">
-            <button onclick="openBatchPhotoModal(); toggleMobileBackupMenu();" class="w-full flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-semibold bg-sky-900/50 text-sky-200 border border-sky-500/40">
-                <i class="fa-solid fa-images"></i> 批量配對相片（按編號）
-            </button>
-            <button onclick="exportData(); toggleMobileBackupMenu();" class="flex-1 flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-medium bg-slate-800 text-slate-200 border border-slate-700">
-                <i class="fa-solid fa-download"></i> 匯出備份 (JSON)
-            </button>
-            <button onclick="exportCSV(); toggleMobileBackupMenu();" class="flex-1 flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-medium bg-emerald-900/50 text-emerald-200 border border-emerald-500/40">
-                <i class="fa-solid fa-file-csv"></i> 匯出 Excel (CSV)
-            </button>
-            <label class="flex-1 flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-medium bg-slate-800 text-slate-200 border border-slate-700 cursor-pointer">
-                <i class="fa-solid fa-upload"></i> 匯入備份
-                <input type="file" accept=".json" class="hidden" onchange="importData(event); toggleMobileBackupMenu();">
+        <!-- 手機下拉選單 -->
+        <div id="mobileBackupMenu" class="hidden sm:hidden border-t border-showroom-border bg-showroom-card px-4 py-3 space-y-2">
+            <div class="grid grid-cols-2 gap-2">
+                <button onclick="openCloudAuthModal(); toggleMobileBackupMenu();" class="flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-semibold bg-indigo-950/80 text-indigo-200 border border-indigo-500/40">
+                    <i class="fa-solid fa-cloud"></i> 雲端登入/同步
+                </button>
+                <button onclick="openBatchPhotoModal(); toggleMobileBackupMenu();" class="flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-semibold bg-sky-950/80 text-sky-200 border border-sky-500/40">
+                    <i class="fa-solid fa-images"></i> 批量配對相片
+                </button>
+                <button onclick="exportCSV(); toggleMobileBackupMenu();" class="flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-medium bg-emerald-950/80 text-emerald-200 border border-emerald-500/40">
+                    <i class="fa-solid fa-file-csv"></i> 匯出 CSV
+                </button>
+                <button onclick="exportData(); toggleMobileBackupMenu();" class="flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-medium bg-slate-800 text-slate-200 border border-slate-700">
+                    <i class="fa-solid fa-download"></i> 匯出 JSON
+                </button>
+            </div>
+            <label class="w-full flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-medium bg-slate-800 text-slate-200 border border-slate-700 cursor-pointer">
+                <i class="fa-solid fa-upload"></i> 匯入 Excel / CSV / JSON
+                <input type="file" accept=".json,.csv,.xlsx,.xls" class="hidden" onchange="importData(event); toggleMobileBackupMenu();">
             </label>
         </div>
     </header>
@@ -266,7 +284,7 @@
     </main>
 
     <footer class="border-t border-showroom-border py-5 text-center text-xs text-slate-500">
-        <p>1:64 車模收藏管理 Web App • 所有資料自動儲存於本機瀏覽器 (localStorage)</p>
+        <p>1:64 車模收藏管理 Web App • 支援本機儲存 (localStorage)、Excel/CSV/JSON 匯入匯出及 Firebase 雲端同步</p>
     </footer>
 
     <!-- 新增 / 編輯車模 Modal -->
@@ -507,7 +525,6 @@
                 </button>
             </div>
             <div class="p-5 space-y-4 text-xs">
-                <!-- 已登入狀態 -->
                 <div id="cloudSignedInView" class="hidden space-y-4">
                     <div class="bg-emerald-950/40 border border-emerald-500/30 rounded-xl p-3.5 space-y-1">
                         <p class="font-bold text-emerald-300 flex items-center gap-1.5">
@@ -526,7 +543,6 @@
                     </div>
                 </div>
 
-                <!-- 未登入狀態 -->
                 <div id="cloudSignedOutView" class="space-y-4">
                     <p class="text-slate-300 leading-relaxed">
                         登入後，你嘅<strong>已入手狀態、備註同新增車模</strong>會自動同步到你個人嘅雲端收藏櫃，換手機或電腦開同一個網址就會自動還原！
@@ -547,8 +563,12 @@
                             <button type="button" onclick="cloudRegisterEmail()" class="flex-1 py-2 rounded-xl font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">註冊新帳號</button>
                         </div>
                     </div>
+                    <div class="pt-2 border-t border-showroom-border flex items-center justify-between">
+                        <button type="button" onclick="resetToDefaultCatalog()" class="px-3 py-2 rounded-xl text-xs bg-amber-950/70 text-amber-200 border border-amber-700/60 hover:bg-amber-900/70 transition">還原預設清單</button>
+                        <button type="button" onclick="closeCloudAuthModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-800 text-white hover:bg-slate-700 transition">完成</button>
+                    </div>
                     <p id="cloudConfigNotice" class="hidden text-[11px] text-amber-300/90 bg-amber-950/30 border border-amber-500/30 rounded-xl p-2.5 leading-relaxed">
-                        <i class="fa-solid fa-circle-info mr-1"></i>提示：尚未偵測到雲端設定碼 (<code>firebaseConfig</code>)。請先將你嘅 Firebase 設定碼貼上嚟對話框，我會即刻幫你接駁完成！
+                        <i class="fa-solid fa-circle-info mr-1"></i>提示：尚未偵測到雲端設定碼 (<code>firebaseConfig</code>)。
                     </p>
                 </div>
             </div>
@@ -615,6 +635,34 @@
             { id: 'sample-4', brand: 'Pop Race', name: 'Nissan Skyline GT-R (R32) Pandem', code: 'PR640042', color: '金屬藍 / 寬體', price: 165, status: 'owned', image: '', notes: '頭冚可開，引擎室造工唔錯。', createdAt: 1730000004000 },
             { id: 'sample-5', brand: 'Pop Race', name: 'Toyota GR Supra (A90) HKS 塗裝', code: 'PR640065', color: 'HKS 黑紫綠拉花', price: 185, status: 'wishlist', image: '', notes: '香港限量版。', createdAt: 1730000005000 },
             { id: 'sample-6', brand: 'Pop Race', name: 'Honda Civic Type R (FL5)', code: 'PR640088', color: '冠軍白 (Championship White)', price: 155, status: 'owned', image: '', notes: '線條好準，尾翼唔會歪。', createdAt: 1730000006000 },
+            { id: 'pr-sheet-01', brand: 'Pop Race', name: 'PANDEM CIVIC EG6 DARK CHROME', code: '', color: 'Dark Chrome', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001001000 },
+            { id: 'pr-sheet-02', brand: 'Pop Race', name: 'SINGER TARGA BRONZE CHROME', code: '', color: 'Bronze Chrome', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001002000 },
+            { id: 'pr-sheet-03', brand: 'Pop Race', name: 'PANDEM S2000 METALLIC BLUE', code: '', color: 'Metallic Blue', price: 0, status: 'wishlist', image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQQrpXoc9zirEm6j2MaAcahlAxyELjNDRln0QJXtZmXzQ&s=10', notes: '由 Excel 匯入', createdAt: 1735001003000 },
+            { id: 'pr-sheet-04', brand: 'Pop Race', name: 'PANDEM GR YARIS DARK CHROME', code: '', color: 'Dark Chrome', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001004000 },
+            { id: 'pr-sheet-05', brand: 'Pop Race', name: 'KPGC110 KENMERI - WHITE', code: '', color: 'White', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001005000 },
+            { id: 'pr-sheet-06', brand: 'Pop Race', name: 'GOLF GTI MK2 DARK CHROME', code: '', color: 'Dark Chrome', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001006000 },
+            { id: 'pr-sheet-07', brand: 'Pop Race', name: 'LB-Super Silhouette 15 White Pink', code: '', color: 'White / Pink', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001007000 },
+            { id: 'pr-sheet-08', brand: 'Pop Race', name: 'Pandem Pocket Bunny 34 White', code: '', color: 'White', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001008000 },
+            { id: 'pr-sheet-09', brand: 'Pop Race', name: 'LB-ER34 Super Silhouette White Yellow', code: '', color: 'White / Yellow', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001009000 },
+            { id: 'pr-sheet-10', brand: 'Pop Race', name: 'Mercedes-AMG GT3 EVO UNO Racing NO.71 China GT Race 1', code: '', color: 'UNO Racing #71', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001010000 },
+            { id: 'pr-sheet-11', brand: 'Pop Race', name: 'POP Race x TS Exclusives 1:64 合金模型車 - RWB 930 STELLA ARTOIS GOLD CHROME (吸塑包裝)', code: '', color: 'Gold Chrome', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001011000 },
+            { id: 'pr-sheet-12', brand: 'Pop Race', name: '[新車模] Honda Integra (DC5) Type-R Championship White', code: '', color: 'Championship White', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001012000 },
+            { id: 'pr-sheet-13', brand: 'Pop Race', name: '[新車模] Honda Integra (DC2) Type-R Championship White', code: '', color: 'Championship White', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001013000 },
+            { id: 'pr-sheet-14', brand: 'Pop Race', name: 'POP Race x 拓意 1:64 合金模型車 - LB-Super Silhouette 15 Gold APAxpo 2026 Exclusive', code: '', color: 'Gold (APAxpo 2026)', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001014000 },
+            { id: 'pr-sheet-15', brand: 'Pop Race', name: 'POP Race x 拓意 1:64 合金模型車 - LB-Super Silhouette RX7 (FD3S) APAxpo 2026 Exclusive', code: '', color: 'APAxpo 2026 Exclusive', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001015000 },
+            { id: 'pr-sheet-16', brand: 'Pop Race', name: 'RX7 7-ELEVEN Amazing Toy Show Hong Kong 2026 Event Edition', code: '', color: '7-ELEVEN (ATSHK 2026)', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001016000 },
+            { id: 'pr-sheet-17', brand: 'Pop Race', name: 'AMG GT3 EVO 7-ELEVEN Amazing Toy Show Hong Kong 2026 Event Edition', code: '', color: '7-ELEVEN (ATSHK 2026)', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001017000 },
+            { id: 'pr-sheet-18', brand: 'Pop Race', name: 'MAZDA 787B JSPC 1991', code: '', color: 'JSPC 1991', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001018000 },
+            { id: 'pr-sheet-19', brand: 'Pop Race', name: 'Mercedes-AMG GT3 EVO Uno Racing China GT Race 2 Chrome #98 Momo Apaxpo 2026 Exclusive', code: '', color: 'Chrome #98 Momo', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001019000 },
+            { id: 'pr-sheet-20', brand: 'Pop Race', name: 'Mercedes-AMG GT3 EVO Uno Racing China GT Race 2 Chrome #71 Mumu Apaxpo 2026 Exclusive', code: '', color: 'Chrome #71 Mumu', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001020000 },
+            { id: 'pr-sheet-21', brand: 'Pop Race', name: 'Mazda RX7 FD3S Re-Amemiya VNDX 2026 Exclusive', code: '', color: 'VNDX 2026 Exclusive', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001021000 },
+            { id: 'pr-sheet-22', brand: 'Pop Race', name: 'Shelby Mustang GT500 VNDX 2026 Exclusive', code: '', color: 'VNDX 2026 Exclusive', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001022000 },
+            { id: 'pr-sheet-23', brand: 'Pop Race', name: 'LB-SUPER SILHOUETTE Set (Pop Race x Liberty Walk Hong Kong Exclusive)', code: '', color: 'Hong Kong Exclusive Set', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001023000 },
+            { id: 'pr-sheet-24', brand: 'Pop Race', name: 'POP Race 1:64 Enigma限定 合金模型車 - MAZDA RX7 (FC3S) RE-AMEMIYA PINK (吸塑包裝)(Chase特別版)', code: '', color: 'Pink (Chase 特別版)', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001024000 },
+            { id: 'pr-sheet-25', brand: 'Pop Race', name: 'POP Race 1:64 Enigma限定 合金模型車 - MAZDA RX7 (FC3S) RE-AMEMIYA PINK (吸塑包裝)', code: '', color: 'Pink', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001025000 },
+            { id: 'pr-sheet-26', brand: 'Pop Race', name: 'ASTON MARTIN VANTAGE GT3 BATHURST 12H 2020', code: '', color: 'Bathurst 12H 2020', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001026000 },
+            { id: 'pr-sheet-27', brand: 'Pop Race', name: '[新車模] RWB AE86 GOLD', code: '', color: 'Gold', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001027000 },
+            { id: 'pr-sheet-28', brand: 'Pop Race', name: '[新車模] PANDEM 280ZX RED', code: '', color: 'Red', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001028000 },
             { id: 'pr-jp-01', brand: 'Pop Race', name: 'LB-SUPER SILHOUETTE 15', code: 'PR64-SS15', color: 'WHITE PINK (白/粉紅)', price: 205, status: 'wishlist', image: '', notes: '來源：poprace.jp (預約2027年12月以降) ¥3,960', createdAt: 1730000201000 },
             { id: 'pr-jp-02', brand: 'Pop Race', name: 'PANDEM POCKET BUNNY 34', code: 'PR64-PB34', color: 'WHITE (白)', price: 205, status: 'wishlist', image: '', notes: '來源：poprace.jp (預約2027年12月以降) ¥3,960', createdAt: 1730000202000 },
             { id: 'pr-jp-03', brand: 'Pop Race', name: 'LB-ER34 SUPER SILHOUETTE', code: 'PR64-ER34WY', color: 'WHITE YELLOW (白/黃)', price: 205, status: 'wishlist', image: '', notes: '來源：poprace.jp (預約2027年12月以降) ¥3,960', createdAt: 1730000203000 },
@@ -665,7 +713,6 @@
             { id: 'pr-jp-48', brand: 'Pop Race', name: 'SINGER TARGA', code: 'PR64-STARGASC', color: 'SILVER CHROME', price: 188, status: 'wishlist', image: '', notes: '來源：poprace.jp (預約2027年6月以降) ¥3,630', createdAt: 1730000248000 },
             { id: 'pr-jp-49', brand: 'Pop Race', name: 'MERCEDES-BENZ AMG CLK GTR FIA GT CHAMPIONSHIP 1997', code: 'PR64-CLKGTR97', color: 'FIA GT 1997', price: 215, status: 'wishlist', image: '', notes: '來源：poprace.jp (預約2027年6月以降) ¥4,180', createdAt: 1730000249000 },
             { id: 'pr-jp-50', brand: 'Pop Race', name: 'LANCER EVOLUTION IV', code: 'PR64-EVO4DC', color: 'DARK CHROME', price: 205, status: 'wishlist', image: '', notes: '來源：poprace.jp (預約2027年6月以降) ¥3,960', createdAt: 1730000250000 },
-            // 新增：Pop Race 官網第 2 頁 (50 款)
             { id: 'pr-p2-01', brand: 'Pop Race', name: 'MAZDA RX7 (FC3S) RE-AMEMIYA STREET 7 CHROME', code: 'PR64-P201', color: 'CHROME', price: 205, status: 'wishlist', image: '', notes: '來源：poprace.jp page=2 ¥3,960', createdAt: 1730000501000 },
             { id: 'pr-p2-02', brand: 'Pop Race', name: 'TOP SECRET GT300 SUPRA GOLD CHROME', code: 'PR64-P202', color: 'GOLD CHROME', price: 205, status: 'wishlist', image: '', notes: '來源：poprace.jp page=2 ¥3,960', createdAt: 1730000502000 },
             { id: 'pr-p2-03', brand: 'Pop Race', name: 'POP RACE x Enigma SINGER RACING ORANGE/BLUE #18', code: 'PR64-P203', color: 'ORANGE/BLUE #18', price: 172, status: 'wishlist', image: '', notes: '來源：poprace.jp page=2 (預約2027年6月以降) ¥3,300', createdAt: 1730000503000 },
@@ -716,7 +763,6 @@
             { id: 'pr-p2-48', brand: 'Pop Race', name: 'MAZDA RX7 (FC3S) RE-AMEMIYA GREEN', code: 'PR64-P248', color: 'GREEN', price: 183, status: 'wishlist', image: '', notes: '來源：poprace.jp page=2 (預約2026年6月以降) ¥3,520', createdAt: 1730000548000 },
             { id: 'pr-p2-49', brand: 'Pop Race', name: 'LAUREL C130 GREEN', code: 'PR64-P249', color: 'GREEN', price: 183, status: 'wishlist', image: '', notes: '來源：poprace.jp page=2 (預約2026年6月以降) ¥3,520', createdAt: 1730000549000 },
             { id: 'pr-p2-50', brand: 'Pop Race', name: 'GOLF GTI MK2 DARK CHROME', code: 'PR64-P250', color: 'DARK CHROME', price: 194, status: 'wishlist', image: '', notes: '來源：poprace.jp page=2 (預約2026年6月以降) ¥3,740', createdAt: 1730000550000 },
-            // 新增：Pop Race 官網第 3 頁 (50 款)
             { id: 'pr-p3-01', brand: 'Pop Race', name: '992 STINGER GTR DARK CHROME', code: 'PR64-P301', color: 'DARK CHROME', price: 194, status: 'wishlist', image: '', notes: '來源：poprace.jp page=3 (預約2026年6月以降) ¥3,740', createdAt: 1730000601000 },
             { id: 'pr-p3-02', brand: 'Pop Race', name: 'LAMBORGHINI COUNTACH LPI 800-4 ARANCIA ATLAS', code: 'PR64-P302', color: 'ARANCIA ATLAS', price: 194, status: 'wishlist', image: '', notes: '來源：poprace.jp page=3 ¥3,740', createdAt: 1730000602000 },
             { id: 'pr-p3-03', brand: 'Pop Race', name: 'SINGER DLS TURBO METALLIC BLUE', code: 'PR64-P303', color: 'METALLIC BLUE', price: 183, status: 'wishlist', image: '', notes: '來源：poprace.jp page=3 (預約2026年6月以降) ¥3,520', createdAt: 1730000603000 },
@@ -767,17 +813,16 @@
             { id: 'pr-p3-48', brand: 'Pop Race', name: 'LAMBORGHINI LPI800-4 DEEP BLACK', code: 'PR64-P348', color: 'DEEP BLACK', price: 183, status: 'wishlist', image: '', notes: '來源：poprace.jp page=3 ¥3,520', createdAt: 1730000648000 },
             { id: 'pr-p3-49', brand: 'Pop Race', name: 'PANDEM 280ZX RED', code: 'PR64-P349', color: 'RED', price: 183, status: 'wishlist', image: '', notes: '來源：poprace.jp page=3 ¥3,520', createdAt: 1730000649000 },
             { id: 'pr-p3-50', brand: 'Pop Race', name: 'SINGER DLS TURBO BLACK', code: 'PR64-P350', color: 'BLACK', price: 183, status: 'wishlist', image: '', notes: '來源：poprace.jp page=3 ¥3,520', createdAt: 1730000650000 },
-            // 新增：Pop Race 官網第 4 頁 (50 款)
             { id: 'pr-p4-01', brand: 'Pop Race', name: 'MAZDA RX-8 RE-AMEMIYA CHROME ORANGE', code: 'PR64-P401', color: 'CHROME ORANGE', price: 183, status: 'wishlist', image: '', notes: '來源：poprace.jp page=4 ¥3,520', createdAt: 1730000701000 },
             { id: 'pr-p4-02', brand: 'Pop Race', name: 'ASTON MARTIN VALKYRIE IRIDESCENT EMERALD', code: 'PR64-P402', color: 'IRIDESCENT EMERALD', price: 183, status: 'wishlist', image: '', notes: '來源：poprace.jp page=4 ¥3,520', createdAt: 1730000702000 },
-            { id: 'pr-p4-03', brand: 'Pop Race', name: 'PANDEM SILVIA S13 MOONTECH BLUE', code: 'PR64-P403', color: 'MOONTECH BLUE', price: 183, status: 'wishlist', image: '', notes: '來源：poprace.jp page=4 ¥3,520', createdAt: 1730000703000 },
+            { id: 'pr-p4-03', brand: 'Pop Race', name: 'PANDEM SILVIA S13 MOONTECH BLUE', code: 'PR640264', color: 'MOONTECH BLUE', price: 183, status: 'wishlist', image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRU_KLjRnSffTeMkp8a_gTHwgyeVKOcphnlcApgUF-59Q&s=10', notes: '來源：poprace.jp page=4 ¥3,520', createdAt: 1730000703000 },
             { id: 'pr-p4-04', brand: 'Pop Race', name: 'SHELBY MUSTANG GT500 SILVER CHROME', code: 'PR64-P404', color: 'SILVER CHROME', price: 183, status: 'wishlist', image: '', notes: '來源：poprace.jp page=4 ¥3,520', createdAt: 1730000704000 },
             { id: 'pr-p4-05', brand: 'Pop Race', name: 'PANDEM GR86 DAIGO SAITO FORMULA DRIFT JAPAN 2022', code: 'PR64-P405', color: 'FDJ 2022', price: 183, status: 'wishlist', image: '', notes: '來源：poprace.jp page=4 ¥3,520', createdAt: 1730000705000 },
             { id: 'pr-p4-06', brand: 'Pop Race', name: 'POP RACE x Enigma MAZDA RX-8 RE-AMEMIYA (Red Color)', code: 'PR64-P406', color: 'RED', price: 183, status: 'wishlist', image: '', notes: '來源：poprace.jp page=4 ¥3,520', createdAt: 1730000706000 },
             { id: 'pr-p4-07', brand: 'Pop Race', name: 'HONDA NSX GT3 EVO22 KCMG BATHING APE', code: 'PR64-P407', color: 'KCMG BAPE', price: 400, status: 'wishlist', image: '', notes: '來源：poprace.jp page=4 ¥7,700', createdAt: 1730000707000 },
             { id: 'pr-p4-08', brand: 'Pop Race', name: 'POP RACE x Enigma PANDEM GR YARIS - AUTO FINESSE', code: 'PR64-P408', color: 'AUTO FINESSE', price: 172, status: 'wishlist', image: '', notes: '來源：poprace.jp page=4 ¥3,300', createdAt: 1730000708000 },
             { id: 'pr-p4-09', brand: 'Pop Race', name: 'POP RACE x Enigma RWB 997 PURPLE', code: 'PR64-P409', color: 'PURPLE', price: 172, status: 'wishlist', image: '', notes: '來源：poprace.jp page=4 ¥3,300', createdAt: 1730000709000 },
-            { id: 'pr-p4-10', brand: 'Pop Race', name: 'PANDEM SILVIA S13 - BLACK', code: 'PR64-P410', color: 'BLACK', price: 183, status: 'wishlist', image: '', notes: '來源：poprace.jp page=4 ¥3,520', createdAt: 1730000710000 },
+            { id: 'pr-p4-10', brand: 'Pop Race', name: 'PANDEM SILVIA S13 - BLACK', code: 'PR640289', color: 'BLACK', price: 183, status: 'wishlist', image: 'https://tokyo-station.ca/cdn/shop/files/PR640289a.jpg?v=1744646857&width=1946', notes: '來源：poprace.jp page=4 ¥3,520', createdAt: 1730000710000 },
             { id: 'pr-p4-11', brand: 'Pop Race', name: 'HONDA NSX GT3 EVO22 - WHITE', code: 'PR64-P411', color: 'WHITE', price: 183, status: 'wishlist', image: '', notes: '來源：poprace.jp page=4 ¥3,520', createdAt: 1730000711000 },
             { id: 'pr-p4-12', brand: 'Pop Race', name: 'TOP SECRET GT300 SUPRA - CHROME GOLD', code: 'PR64-P412', color: 'CHROME GOLD', price: 183, status: 'wishlist', image: '', notes: '來源：poprace.jp page=4 ¥3,520', createdAt: 1730000712000 },
             { id: 'pr-p4-13', brand: 'Pop Race', name: 'KPGC110 KENMERI - RED/BLACK', code: 'PR64-P413', color: 'RED/BLACK', price: 183, status: 'wishlist', image: '', notes: '來源：poprace.jp page=4 ¥3,520', createdAt: 1730000713000 },
@@ -796,7 +841,7 @@
             { id: 'pr-p4-26', brand: 'Pop Race', name: 'POP RACE x Enigma Darwin Pro 66G NWB Supra A90 - Grey Metallic', code: 'PR64-P426', color: 'GREY METALLIC', price: 200, status: 'wishlist', image: '', notes: '來源：poprace.jp page=4 ¥3,850', createdAt: 1730000726000 },
             { id: 'pr-p4-27', brand: 'Pop Race', name: 'DARWIN PRO 66G WBK SUPRA (A90) - 1087X LION DANCE', code: 'PR64-P427', color: '1087X LION DANCE', price: 160, status: 'wishlist', image: '', notes: '來源：poprace.jp page=4 ¥3,080', createdAt: 1730000727000 },
             { id: 'pr-p4-28', brand: 'Pop Race', name: 'LAMBORGHINI COUNTACH LPI-800 - ROSSO', code: 'PR64-P428', color: 'ROSSO', price: 183, status: 'wishlist', image: '', notes: '來源：poprace.jp page=4 ¥3,520', createdAt: 1730000728000 },
-            { id: 'pr-p4-29', brand: 'Pop Race', name: 'PANDEM SILVIA S13 - MOONTECH RED', code: 'PR64-P429', color: 'MOONTECH RED', price: 183, status: 'wishlist', image: '', notes: '來源：poprace.jp page=4 ¥3,520', createdAt: 1730000729000 },
+            { id: 'pr-p4-29', brand: 'Pop Race', name: 'PANDEM SILVIA S13 - MOONTECH RED', code: 'PR640258', color: 'MOONTECH RED', price: 183, status: 'wishlist', image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTobA21caYU9lR1hP4tgxDbDv5pXST7Ziz_Ibv5Az5JhA&s=10', notes: '來源：poprace.jp page=4 ¥3,520', createdAt: 1730000729000 },
             { id: 'pr-p4-30', brand: 'Pop Race', name: 'エヴァ RT８号機 GOODRIDE GRヤリス', code: 'PR64-P430', color: 'エヴァRT8号機', price: 183, status: 'wishlist', image: '', notes: '來源：poprace.jp page=4 ¥3,520', createdAt: 1730000730000 },
             { id: 'pr-p4-31', brand: 'Pop Race', name: 'POP RACE x Enigma Honda NSX GT3 EVO22 - ADVAN', code: 'PR64-P431', color: 'ADVAN', price: 183, status: 'wishlist', image: '', notes: '來源：poprace.jp page=4 ¥3,520', createdAt: 1730000731000 },
             { id: 'pr-p4-32', brand: 'Pop Race', name: '992 STINGER GTR CARBON EDITION (BLUE LINE)', code: 'PR64-P432', color: 'CARBON BLUE LINE', price: 172, status: 'wishlist', image: '', notes: '來源：poprace.jp page=4 ¥3,300', createdAt: 1730000732000 },
@@ -820,81 +865,75 @@
             { id: 'pr-p4-50', brand: 'Pop Race', name: 'MITSUBISHI LANCER EVOLUTION IV - PYRENEES BLACK PEARL', code: 'PR64-P450', color: 'PYRENEES BLACK PEARL', price: 172, status: 'wishlist', image: '', notes: '來源：poprace.jp page=4 ¥3,300', createdAt: 1730000750000 },
             { id: 'sample-7', brand: 'AR Box', name: 'Mazda RX-7 (FD3S) Spirit R', code: 'ARB-012', color: '金屬灰', price: 198, status: 'owned', image: '', notes: '頭燈可以手動升降！', createdAt: 1730000007000 },
             { id: 'sample-8', brand: 'AR Box', name: 'Porsche 911 (993) GT2', code: 'ARB-024', color: '賽車紅', price: 210, status: 'wishlist', image: '', notes: '993 寬體氣場好強。', createdAt: 1730000008000 },
-            { id: 'arbox-cn-01', brand: 'AR Box', name: '保時捷 911 Cup 2026年亞洲保時捷ARbox卡雷拉杯新加坡站 610 Racing車隊 #610', code: '160-1', color: '610 Racing 塗裝', price: 0, status: 'wishlist', image: '', notes: '來源：armodel.com.cn/product.html (ARbox 1:64)', createdAt: 1730000301000 },
-            { id: 'arbox-cn-02', brand: 'AR Box', name: '保時捷 911 GT3 R 2026年GT世界挑戰賽亞洲杯富士站 #911 ATS限量雙車套裝', code: '70-4', color: 'ATS 限量雙車套裝', price: 0, status: 'wishlist', image: '', notes: '來源：armodel.com.cn/product.html (ARbox 1:64)', createdAt: 1730000302000 },
-            { id: 'arbox-cn-03', brand: 'AR Box', name: 'RWB 993 Mastermind 定制版套裝', code: 'ARB-MM993', color: 'Mastermind 黑化', price: 0, status: 'wishlist', image: '', notes: '來源：armodel.com.cn/product.html (ARbox 1:64)', createdAt: 1730000303000 },
-            { id: 'arbox-cn-04', brand: 'AR Box', name: '寶馬 Isetta 德國警車版本', code: '114', color: '綠色 (德國警車)', price: 0, status: 'wishlist', image: '', notes: '來源：armodel.com.cn/product.html (ARbox 1:64)', createdAt: 1730000304000 },
-            { id: 'arbox-cn-05', brand: 'AR Box', name: '寶馬 Isetta 萬聖節版', code: '117', color: '萬聖節塗裝', price: 0, status: 'wishlist', image: '', notes: '來源：armodel.com.cn/product.html (ARbox 1:64)', createdAt: 1730000305000 },
-            { id: 'arbox-cn-06', brand: 'AR Box', name: 'Porsche 911 GT2 RS (991.2)', code: '98', color: 'GT Silver (GT銀)', price: 0, status: 'wishlist', image: '', notes: '來源：armodel.com.cn/product.html (ARbox 1:64)', createdAt: 1730000306000 },
-            { id: 'arbox-cn-07', brand: 'AR Box', name: 'RWB 930 Apple', code: '74', color: 'Apple 塗裝', price: 0, status: 'wishlist', image: '', notes: '來源：armodel.com.cn/product.html (ARbox 1:64)', createdAt: 1730000307000 },
-            { id: 'arbox-cn-08', brand: 'AR Box', name: '保時捷 901', code: '95', color: '愛爾蘭綠', price: 0, status: 'wishlist', image: '', notes: '來源：armodel.com.cn/product.html (ARbox 1:64)', createdAt: 1730000308000 },
-            { id: 'arbox-cn-09', brand: 'AR Box', name: '保時捷 901 No.57', code: '88', color: '信號紅', price: 0, status: 'wishlist', image: '', notes: '來源：armodel.com.cn/product.html (ARbox 1:64)', createdAt: 1730000309000 },
-            { id: 'arbox-cn-10', brand: 'AR Box', name: '寶馬 3系 (E90)', code: '56', color: '礦石白色', price: 0, status: 'wishlist', image: '', notes: '來源：armodel.com.cn/product.html (ARbox 1:64)', createdAt: 1730000310000 },
-            { id: 'bbr-cn-01', brand: 'AR Box', name: '法拉利 F80 碳纖維車輪 (BBR 1:64)', code: 'BBR64-F80CF', color: '法拉利紅', price: 0, status: 'wishlist', image: '', notes: '來源：armodel.com.cn/product.html (BBR 1:64)', createdAt: 1730000311000 },
-            { id: 'bbr-cn-02', brand: 'AR Box', name: '法拉利 F80 銀色車輪 (BBR 1:64)', code: 'BBR64-F80SV', color: '法拉利紅', price: 0, status: 'wishlist', image: '', notes: '來源：armodel.com.cn/product.html (BBR 1:64)', createdAt: 1730000312000 },
-            { id: 'arbox-cn-11', brand: 'AR Box', name: '寶馬 3系 (E46)', code: '54', color: '紅色', price: 0, status: 'wishlist', image: '', notes: '來源：armodel.com.cn/product.html (ARbox 1:64)', createdAt: 1730000313000 },
-            { id: 'arbox-cn-12', brand: 'AR Box', name: '寶馬 3系 (E46)', code: '53', color: '綠色', price: 0, status: 'wishlist', image: '', notes: '來源：armodel.com.cn/product.html (ARbox 1:64)', createdAt: 1730000314000 },
-            { id: 'arbox-cn-13', brand: 'AR Box', name: '保時捷 Panamera Turbo Sport Turismo (G2)', code: '78', color: '泰蒂斯藍', price: 0, status: 'wishlist', image: '', notes: '來源：armodel.com.cn/product.html (ARbox 1:64)', createdAt: 1730000315000 },
-            { id: 'arbox-cn-14', brand: 'AR Box', name: '保時捷 911 Cup 亞洲保時捷 ARbox 卡雷拉杯 2026 Hero Car 禮盒限量版', code: '83-2', color: 'Hero Car 限量版', price: 0, status: 'wishlist', image: '', notes: '來源：armodel.com.cn/product.html (ARbox 1:64)', createdAt: 1730000316000 },
-            { id: 'arbox-cn-15', brand: 'AR Box', name: '仰望 U9X', code: '94', color: '赤霞丹朱', price: 0, status: 'wishlist', image: '', notes: '來源：armodel.com.cn/product.html (ARbox 1:64)', createdAt: 1730000317000 },
-            { id: 'arbox-cn-16', brand: 'AR Box', name: '仰望 U9 古德伍德紀念版', code: '86', color: '古德伍德紀念版', price: 0, status: 'wishlist', image: '', notes: '來源：armodel.com.cn/product.html (ARbox 1:64)', createdAt: 1730000318000 },
-            { id: 'arbox-cn-17', brand: 'AR Box', name: '保時捷 911 GT3 R 2026年澳門格蘭披治大賽車 #911 發布款', code: '116', color: 'Macau GP #911', price: 0, status: 'wishlist', image: '', notes: '來源：armodel.com.cn/product.html (ARbox 1:64)', createdAt: 1730000319000 },
-            { id: 'arbox-cn-18', brand: 'AR Box', name: '保時捷 911 GT3 R 2026年 GT世界挑戰賽亞洲杯 曼達利卡站 #911 測試款', code: '68-2', color: 'Mandalika #911 測試款', price: 0, status: 'wishlist', image: '', notes: '來源：armodel.com.cn/product.html (ARbox 1:64)', createdAt: 1730000320000 },
-            { id: 'arbox-cn-19', brand: 'AR Box', name: '寶馬 M4 GT3 EVO 2026年 FIA WEC 比利時斯帕站 WRT車隊 #32', code: '111', color: 'WRT #32', price: 0, status: 'wishlist', image: '', notes: '來源：armodel.com.cn/product.html (ARbox 1:64)', createdAt: 1730000321000 },
-            { id: 'arbox-cn-20', brand: 'AR Box', name: '梅賽德斯-邁巴赫 S 680 EDITION BEYOND 60', code: '84', color: 'EDITION BEYOND 60', price: 0, status: 'wishlist', image: '', notes: '來源：armodel.com.cn/product.html (ARbox 1:64)', createdAt: 1730000322000 },
-            { id: 'arbox-cn-21', brand: 'AR Box', name: '路虎 110 駱駝杯 1985年婆羅洲支援車 髒版', code: '87', color: '駝峰黃 (舊化髒版)', price: 0, status: 'wishlist', image: '', notes: '來源：armodel.com.cn/product.html (ARbox 1:64)', createdAt: 1730000323000 },
-            { id: 'arbox-cn-22', brand: 'AR Box', name: 'BMW M3 GTR（極品飛車：集結版）', code: 'ARB-M3GTR', color: 'NFS 經典塗裝', price: 0, status: 'wishlist', image: '', notes: '來源：armodel.com.cn/product.html (ARbox 1:64)', createdAt: 1730000324000 },
-            { id: 'arbox-cn-23', brand: 'AR Box', name: '豐田世極 2023款 鱗鳳 単彩（右舵）', code: 'ARB-CENT-B-R', color: '黑色', price: 0, status: 'wishlist', image: '', notes: '來源：armodel.com.cn/product.html (ARbox 1:64)', createdAt: 1730000325000 },
-            { id: 'arbox-cn-24', brand: 'AR Box', name: '豐田世極 2023款 白鶴（右舵）', code: 'ARB-CENT-W-R', color: '白色 x 銀色', price: 0, status: 'wishlist', image: '', notes: '來源：armodel.com.cn/product.html (ARbox 1:64)', createdAt: 1730000326000 },
-            { id: 'arbox-cn-25', brand: 'AR Box', name: '豐田世極 2023款 鱗鳳（左舵）', code: 'ARB-CENT-B-L', color: '黑色 x 銀色', price: 0, status: 'wishlist', image: '', notes: '來源：armodel.com.cn/product.html (ARbox 1:64)', createdAt: 1730000327000 },
-            { id: 'arbox-cn-26', brand: 'AR Box', name: '紅旗 CA7601 檢閱車 - 抗戰勝利八十周年紀念版（普通禮盒包裝）', code: 'ARB-HQ7601', color: '紅旗黑', price: 0, status: 'wishlist', image: '', notes: '來源：armodel.com.cn/product.html (ARbox 1:64)', createdAt: 1730000328000 },
-            { id: 'arbox-cn-27', brand: 'AR Box', name: '梅賽德斯-奔馳 G 550 4X4² 2017款', code: 'ARB-G550-CAMO', color: '灰色迷彩', price: 0, status: 'wishlist', image: '', notes: '來源：armodel.com.cn/product.html (ARbox 1:64)', createdAt: 1730000329000 },
-            { id: 'arbox-cn-28', brand: 'AR Box', name: '保時捷 911 GT3 R 2025年鈴鹿1000公里挑戰賽 #7', code: '3', color: 'Suzuka #7', price: 0, status: 'wishlist', image: '', notes: '來源：armodel.com.cn/product.html (ARbox 1:64)', createdAt: 1730000330000 },
+            { id: 'arbox-cn-01', brand: 'AR Box', name: '保時捷 911 Cup 2026年亞洲保時捷ARbox卡雷拉杯新加坡站 610 Racing車隊 #610', code: '160-1', color: '610 Racing 塗裝', price: 0, status: 'wishlist', image: '', notes: '來源：armodel.com.cn/product.html (ARbox 1:64)', createdAt: 1730000801000 },
+            { id: 'arbox-cn-02', brand: 'AR Box', name: '保時捷 911 GT3 R 2026年GT世界挑戰賽亞洲杯富士站 #911 ATS限量雙車套裝', code: '70-4', color: 'ATS 限量雙車套裝', price: 0, status: 'wishlist', image: '', notes: '來源：armodel.com.cn/product.html (ARbox 1:64)', createdAt: 1730000802000 },
+            { id: 'arbox-cn-03', brand: 'AR Box', name: 'RWB 993 Mastermind 定制版套裝', code: 'ARB-MM993', color: 'Mastermind 黑化', price: 0, status: 'wishlist', image: '', notes: '來源：armodel.com.cn/product.html (ARbox 1:64)', createdAt: 1730000803000 },
+            { id: 'arbox-cn-04', brand: 'AR Box', name: '寶馬 Isetta 德國警車版本', code: '114', color: '綠色 (德國警車)', price: 0, status: 'wishlist', image: '', notes: '來源：armodel.com.cn/product.html (ARbox 1:64)', createdAt: 1730000804000 },
+            { id: 'arbox-cn-05', brand: 'AR Box', name: '寶馬 Isetta 萬聖節版', code: '117', color: '萬聖節塗裝', price: 0, status: 'wishlist', image: '', notes: '來源：armodel.com.cn/product.html (ARbox 1:64)', createdAt: 1730000805000 },
+            { id: 'arbox-cn-06', brand: 'AR Box', name: 'Porsche 911 GT2 RS (991.2)', code: '98', color: 'GT Silver (GT銀)', price: 0, status: 'wishlist', image: '', notes: '來源：armodel.com.cn/product.html (ARbox 1:64)', createdAt: 1730000806000 },
+            { id: 'arbox-cn-07', brand: 'AR Box', name: 'RWB 930 Apple', code: '74', color: 'Apple 塗裝', price: 0, status: 'wishlist', image: '', notes: '來源：armodel.com.cn/product.html (ARbox 1:64)', createdAt: 1730000807000 },
+            { id: 'arbox-cn-08', brand: 'AR Box', name: '保時捷 901', code: '95', color: '愛爾蘭綠', price: 0, status: 'wishlist', image: '', notes: '來源：armodel.com.cn/product.html (ARbox 1:64)', createdAt: 1730000808000 },
+            { id: 'arbox-cn-09', brand: 'AR Box', name: '保時捷 901 No.57', code: '88', color: '信號紅', price: 0, status: 'wishlist', image: '', notes: '來源：armodel.com.cn/product.html (ARbox 1:64)', createdAt: 1730000809000 },
+            { id: 'arbox-cn-10', brand: 'AR Box', name: '寶馬 3系 (E90)', code: '56', color: '礦石白色', price: 0, status: 'wishlist', image: '', notes: '來源：armodel.com.cn/product.html (ARbox 1:64)', createdAt: 1730000810000 },
+            { id: 'bbr-cn-01', brand: 'AR Box', name: '法拉利 F80 碳纖維車輪 (BBR 1:64)', code: 'BBR64-F80CF', color: '法拉利紅', price: 0, status: 'wishlist', image: '', notes: '來源：armodel.com.cn/product.html (BBR 1:64)', createdAt: 1730000811000 },
+            { id: 'bbr-cn-02', brand: 'AR Box', name: '法拉利 F80 銀色車輪 (BBR 1:64)', code: 'BBR64-F80SV', color: '法拉利紅', price: 0, status: 'wishlist', image: '', notes: '來源：armodel.com.cn/product.html (BBR 1:64)', createdAt: 1730000812000 },
+            { id: 'arbox-cn-11', brand: 'AR Box', name: '寶馬 3系 (E46)', code: '54', color: '紅色', price: 0, status: 'wishlist', image: '', notes: '來源：armodel.com.cn/product.html (ARbox 1:64)', createdAt: 1730000813000 },
+            { id: 'arbox-cn-12', brand: 'AR Box', name: '寶馬 3系 (E46)', code: '53', color: '綠色', price: 0, status: 'wishlist', image: '', notes: '來源：armodel.com.cn/product.html (ARbox 1:64)', createdAt: 1730000814000 },
+            { id: 'arbox-cn-13', brand: 'AR Box', name: '保時捷 Panamera Turbo Sport Turismo (G2)', code: '78', color: '泰蒂斯藍', price: 0, status: 'wishlist', image: '', notes: '來源：armodel.com.cn/product.html (ARbox 1:64)', createdAt: 1730000815000 },
+            { id: 'arbox-cn-14', brand: 'AR Box', name: '保時捷 911 Cup 亞洲保時捷 ARbox 卡雷拉杯 2026 Hero Car 禮盒限量版', code: '83-2', color: 'Hero Car 限量版', price: 0, status: 'wishlist', image: '', notes: '來源：armodel.com.cn/product.html (ARbox 1:64)', createdAt: 1730000816000 },
+            { id: 'arbox-cn-15', brand: 'AR Box', name: '仰望 U9X', code: '94', color: '赤霞丹朱', price: 0, status: 'wishlist', image: '', notes: '來源：armodel.com.cn/product.html (ARbox 1:64)', createdAt: 1730000817000 },
+            { id: 'arbox-cn-16', brand: 'AR Box', name: '仰望 U9 古德伍德紀念版', code: '86', color: '古德伍德紀念版', price: 0, status: 'wishlist', image: '', notes: '來源：armodel.com.cn/product.html (ARbox 1:64)', createdAt: 1730000818000 },
+            { id: 'arbox-cn-17', brand: 'AR Box', name: '保時捷 911 GT3 R 2026年澳門格蘭披治大賽車 #911 發布款', code: '116', color: 'Macau GP #911', price: 0, status: 'wishlist', image: '', notes: '來源：armodel.com.cn/product.html (ARbox 1:64)', createdAt: 1730000819000 },
+            { id: 'arbox-cn-18', brand: 'AR Box', name: '保時捷 911 GT3 R 2026年 GT世界挑戰賽亞洲杯 曼達利卡站 #911 測試款', code: '68-2', color: 'Mandalika #911 測試款', price: 0, status: 'wishlist', image: '', notes: '來源：armodel.com.cn/product.html (ARbox 1:64)', createdAt: 1730000820000 },
+            { id: 'arbox-cn-19', brand: 'AR Box', name: '寶馬 M4 GT3 EVO 2026年 FIA WEC 比利時斯帕站 WRT車隊 #32', code: '111', color: 'WRT #32', price: 0, status: 'wishlist', image: '', notes: '來源：armodel.com.cn/product.html (ARbox 1:64)', createdAt: 1730000821000 },
+            { id: 'arbox-cn-20', brand: 'AR Box', name: '梅賽德斯-邁巴赫 S 680 EDITION BEYOND 60', code: '84', color: 'EDITION BEYOND 60', price: 0, status: 'wishlist', image: '', notes: '來源：armodel.com.cn/product.html (ARbox 1:64)', createdAt: 1730000822000 },
+            { id: 'arbox-cn-21', brand: 'AR Box', name: '路虎 110 駱駝杯 1985年婆羅洲支援車 髒版', code: '87', color: '駝峰黃 (舊化髒版)', price: 0, status: 'wishlist', image: '', notes: '來源：armodel.com.cn/product.html (ARbox 1:64)', createdAt: 1730000823000 },
+            { id: 'arbox-cn-22', brand: 'AR Box', name: 'BMW M3 GTR（極品飛車：集結版）', code: 'ARB-M3GTR', color: 'NFS 經典塗裝', price: 0, status: 'wishlist', image: '', notes: '來源：armodel.com.cn/product.html (ARbox 1:64)', createdAt: 1730000824000 },
+            { id: 'arbox-cn-23', brand: 'AR Box', name: '豐田世極 2023款 鱗鳳 単彩（右舵）', code: 'ARB-CENT-B-R', color: '黑色', price: 0, status: 'wishlist', image: '', notes: '來源：armodel.com.cn/product.html (ARbox 1:64)', createdAt: 1730000825000 },
+            { id: 'arbox-cn-24', brand: 'AR Box', name: '豐田世極 2023款 白鶴（右舵）', code: 'ARB-CENT-W-R', color: '白色 x 銀色', price: 0, status: 'wishlist', image: '', notes: '來源：armodel.com.cn/product.html (ARbox 1:64)', createdAt: 1730000826000 },
+            { id: 'arbox-cn-25', brand: 'AR Box', name: '豐田世極 2023款 鱗鳳（左舵）', code: 'ARB-CENT-B-L', color: '黑色 x 銀色', price: 0, status: 'wishlist', image: '', notes: '來源：armodel.com.cn/product.html (ARbox 1:64)', createdAt: 1730000827000 },
+            { id: 'arbox-cn-26', brand: 'AR Box', name: '紅旗 CA7601 檢閱車 - 抗戰勝利八十周年紀念版（普通禮盒包裝）', code: 'ARB-HQ7601', color: '紅旗黑', price: 0, status: 'wishlist', image: '', notes: '來源：armodel.com.cn/product.html (ARbox 1:64)', createdAt: 1730000828000 },
+            { id: 'arbox-cn-27', brand: 'AR Box', name: '梅賽德斯-奔馳 G 550 4X4² 2017款', code: 'ARB-G550-CAMO', color: '灰色迷彩', price: 0, status: 'wishlist', image: '', notes: '來源：armodel.com.cn/product.html (ARbox 1:64)', createdAt: 1730000829000 },
+            { id: 'arbox-cn-28', brand: 'AR Box', name: '保時捷 911 GT3 R 2025年鈴鹿1000公里挑戰賽 #7', code: '3', color: 'Suzuka #7', price: 0, status: 'wishlist', image: '', notes: '來源：armodel.com.cn/product.html (ARbox 1:64)', createdAt: 1730000830000 },
             { id: 'sample-10', brand: 'Mini GT', name: 'Nissan GT-R Nismo GT3 (KCMG)', code: 'MGT00412', color: '藍銀賽車塗裝', price: 120, status: 'owned', image: '', notes: '性價比超高。', createdAt: 1730000010000 },
             { id: 'sample-11', brand: 'Inno64', name: 'Honda Civic (EF9) No Good Racing', code: 'IN64-EF9-NGR', color: '紅白黑街車塗裝', price: 175, status: 'wishlist', image: '', notes: '大阪環狀線必儲款。', createdAt: 1730000011000 },
             { id: 'sample-12', brand: 'Tarmac Works', name: 'Mercedes-AMG GT3 香港賽車節版', code: 'TW-AMG-HK', color: '啞黑 / 金色', price: 190, status: 'owned', image: '', notes: '連亞加力展示盒。', createdAt: 1730000012000 },
-            // 新增：AR Box 熱門 1:64 車模
-            { id: 'arbox-extra-01', brand: 'AR Box', name: 'Pagani Zonda F', code: 'ARB-ZNF-RED', color: '碳纖維紅 / 黑', price: 245, status: 'wishlist', image: '', notes: '引擎蓋可開，Pagani 細節出色。', createdAt: 1730000401000 },
-            { id: 'arbox-extra-02', brand: 'AR Box', name: 'RUF CTR Yellowbird', code: 'ARB-RUF-YLW', color: '經典黃 (Yellow)', price: 215, status: 'wishlist', image: '', notes: '德國改裝傳奇 Yellowbird。', createdAt: 1730000402000 },
-            { id: 'arbox-extra-03', brand: 'AR Box', name: 'Mercedes-AMG G 63 2024', code: 'ARB-G63-BLK', color: '啞光黑 (Matte Black)', price: 220, status: 'wishlist', image: '', notes: '方正硬朗線條，車門質感好實淨。', createdAt: 1730000403000 },
-            { id: 'arbox-extra-04', brand: 'AR Box', name: 'Land Rover Defender 110 Camel Trophy', code: 'ARB-DEF110-CT', color: '駝峰黃 (Sandglow)', price: 230, status: 'wishlist', image: '', notes: '越野行李架及配件齊全。', createdAt: 1730000404000 },
-            // 新增：Pop Race 熱門 1:64 車模
-            { id: 'pr-extra-01', brand: 'Pop Race', name: 'Mazda RX-7 (FD3S) RE-Amemiya Widebody', code: 'PR64-REFD3S', color: '金屬藍 (Blue)', price: 175, status: 'wishlist', image: '', notes: 'RE雨宮經典寬體套件。', createdAt: 1730000411000 },
-            { id: 'pr-extra-02', brand: 'Pop Race', name: 'Nissan Skyline GT-R (R33) V-Spec 400R', code: 'PR64-400R-Y', color: '冠軍黃 (Yellow)', price: 185, status: 'wishlist', image: '', notes: '頭冚可開，展示 RB26 引擎細節。', createdAt: 1730000412000 },
-            { id: 'pr-extra-03', brand: 'Pop Race', name: 'Aston Martin Valkyrie', code: 'PR64-VALK-G', color: '英國賽車綠', price: 195, status: 'wishlist', image: '', notes: '空氣力學導流通道極具立體感。', createdAt: 1730000413000 },
-            { id: 'pr-extra-04', brand: 'Pop Race', name: 'Singer Porsche 911 DLS', code: 'PR64-DLS-G', color: '金屬灰 / 橙色內裝', price: 180, status: 'wishlist', image: '', notes: '復古氣冷保時捷神作。', createdAt: 1730000414000 },
-            // 新增：Tomytec (TLV) 熱門 1:64 車模
-            { id: 'tlv-extra-01', brand: 'Tomytec (TLV)', name: 'Nissan Skyline GT-R (R34) V-Spec II Nür', code: 'LV-N-R34N', color: '千禧玉 (Millennium Jade)', price: 320, status: 'wishlist', image: '', notes: 'R34 最經典千禧玉塗裝。', createdAt: 1730000421000 },
-            { id: 'tlv-extra-02', brand: 'Tomytec (TLV)', name: 'Toyota Sprinter Trueno (AE86) 3door GT-APEX', code: 'LV-N284a', color: '白 / 黑熊貓配色', price: 260, status: 'wishlist', image: '', notes: '頭文字D 必備經典熊貓色。', createdAt: 1730000422000 },
-            { id: 'tlv-extra-03', brand: 'Tomytec (TLV)', name: 'Honda NSX Type S (NA2)', code: 'LV-N-NSXS', color: '印地黃 (Indy Yellow)', price: 255, status: 'wishlist', image: '', notes: '經典東瀛法拉利後期版。', createdAt: 1730000423000 },
-            { id: 'tlv-extra-04', brand: 'Tomytec (TLV)', name: 'Subaru Impreza 22B STi Version', code: 'LV-N-22B', color: 'WRC 藍色 / 金鈴', price: 280, status: 'wishlist', image: '', notes: '拉力賽傳奇寬體雙門 Impreza。', createdAt: 1730000424000 },
-            // 新增：Inno64 熱門 1:64 車模
-            { id: 'inno-extra-01', brand: 'Inno64', name: 'Nissan Skyline GT-R (R34) Nismo Z-Tune', code: 'IN64-R34ZT', color: '銀色 (KY0)', price: 185, status: 'wishlist', image: '', notes: '連亞加力展示盒，漆面靚絕。', createdAt: 1730000431000 },
-            { id: 'inno-extra-02', brand: 'Inno64', name: 'Ferrari F40 LBWK', code: 'IN64-F40LB-W', color: '白色 (White)', price: 210, status: 'wishlist', image: '', notes: 'Liberty Walk 寬體改裝話題作。', createdAt: 1730000432000 },
-            { id: 'inno-extra-03', brand: 'Inno64', name: 'Mitsubishi Lancer Evolution IX', code: 'IN64-EVO9-R', color: '拉力紅 (Red)', price: 170, status: 'wishlist', image: '', notes: '經典街霸 Evo IX。', createdAt: 1730000433000 },
-            { id: 'inno-extra-04', brand: 'Inno64', name: 'Nissan Silvia (S15) Rocket Bunny', code: 'IN64-S15RB-B', color: '金屬藍 (Metallic Blue)', price: 180, status: 'wishlist', image: '', notes: '甩尾賽車寬體造型，拉花銳利。', createdAt: 1730000434000 },
-            // 新增：Inno64 精選 1:64 擴充清單 (20 款)
-            { id: 'inno-add-01', brand: 'Inno64', name: 'Ferrari F40', code: 'IN64-F40-RED', color: '法拉利紅 (Rosso Corsa)', price: 215, status: 'wishlist', image: '', notes: '經典 F40 原裝街車版，連透明亞加力盒。', createdAt: 1730000801000 },
-            { id: 'inno-add-02', brand: 'Inno64', name: 'Ferrari F40 LM', code: 'IN64-F40LM-P', color: 'Pilot #34 塗裝', price: 220, status: 'wishlist', image: '', notes: '利曼賽車寬體版本。', createdAt: 1730000802000 },
-            { id: 'inno-add-03', brand: 'Inno64', name: 'Ferrari F40 LBWK Matte Black', code: 'IN64-F40LB-MB', color: '啞光黑 (Matte Black)', price: 225, status: 'wishlist', image: '', notes: 'LBWK 黑化版，氣場極強。', createdAt: 1730000803000 },
-            { id: 'inno-add-04', brand: 'Inno64', name: 'Ferrari F40 LBWK Chrome Silver', code: 'IN64-F40LB-CS', color: '電鍍銀 (Chrome Silver)', price: 240, status: 'wishlist', image: '', notes: '會場/限量熱門電鍍塗裝。', createdAt: 1730000804000 },
-            { id: 'inno-add-05', brand: 'Inno64', name: 'Ferrari 288 GTO', code: 'IN64-288GTO-R', color: '法拉利紅 (Red)', price: 210, status: 'wishlist', image: '', notes: 'Group B 經典躍馬超跑。', createdAt: 1730000805000 },
-            { id: 'inno-add-06', brand: 'Inno64', name: 'Ferrari F50', code: 'IN64-F50-Y', color: '法拉利黃 (Giallo Modena)', price: 215, status: 'wishlist', image: '', notes: 'F1 引擎血統經典 V12。', createdAt: 1730000806000 },
-            { id: 'inno-add-07', brand: 'Inno64', name: 'Nissan Skyline GT-R (R34) Top Secret', code: 'IN64-R34TS-G', color: '金色 (Top Secret Gold)', price: 195, status: 'wishlist', image: '', notes: 'Top Secret 招牌金漆。', createdAt: 1730000807000 },
-            { id: 'inno-add-08', brand: 'Inno64', name: 'Nissan Skyline GT-R (R34) Nismo R-Tune', code: 'IN64-R34RT-R', color: '紅色 (Active Red)', price: 185, status: 'wishlist', image: '', notes: 'Nismo 經典紅黑拉花。', createdAt: 1730000808000 },
-            { id: 'inno-add-09', brand: 'Inno64', name: 'Nissan Skyline GT-R (R32) Group A Calsonic', code: 'IN64-R32-CAL', color: '藍白 #12 (Calsonic)', price: 180, status: 'wishlist', image: '', notes: 'JTCC 經典 Calsonic 戰車。', createdAt: 1730000809000 },
-            { id: 'inno-add-10', brand: 'Inno64', name: 'Nissan Skyline GT-R (R33) 400R', code: 'IN64-R33-400R', color: '午夜紫 (Midnight Purple)', price: 190, status: 'wishlist', image: '', notes: 'Nismo 400R 經典限量車型。', createdAt: 1730000810000 },
-            { id: 'inno-add-11', brand: 'Inno64', name: 'Nissan Skyline 2000 GT-R (KPGC10) LBWK', code: 'IN64-KPGC10-LB', color: '白 / 藍 (Hakosuka)', price: 185, status: 'wishlist', image: '', notes: '老爺箱車寬體改裝。', createdAt: 1730000811000 },
-            { id: 'inno-add-12', brand: 'Inno64', name: 'Nissan Silvia (S14) Rocket Bunny', code: 'IN64-S14RB-W', color: '白色 (White)', price: 175, status: 'wishlist', image: '', notes: '後期 Kouki 火箭兔寬體。', createdAt: 1730000812000 },
-            { id: 'inno-add-13', brand: 'Inno64', name: 'Nissan Silvia (S13) Rocket Bunny V2', code: 'IN64-S13RB-P', color: '變色龍紫 (Chameleon)', price: 180, status: 'wishlist', image: '', notes: '寬體 S13 漆面反光效果出色。', createdAt: 1730000813000 },
-            { id: 'inno-add-14', brand: 'Inno64', name: 'Honda Civic Type R (FD2) Mugen RR', code: 'IN64-FD2-MRR', color: '米蘭紅 (Milano Red)', price: 190, status: 'wishlist', image: '', notes: '終極版自然吸氣 Civic。', createdAt: 1730000814000 },
-            { id: 'inno-add-15', brand: 'Inno64', name: 'Honda Civic (EG6) Spoon Sports', code: 'IN64-EG6-SPN', color: '藍黃 (Spoon 塗裝)', price: 180, status: 'wishlist', image: '', notes: 'Honda 本田迷必儲 Spoon 拉花。', createdAt: 1730000815000 },
-            { id: 'inno-add-16', brand: 'Inno64', name: 'Honda NSX-R (NA1) 1992', code: 'IN64-NSX-CW', color: '冠軍白 (Championship White)', price: 185, status: 'wishlist', image: '', notes: '第一代經典 Type R。', createdAt: 1730000816000 },
-            { id: 'inno-add-17', brand: 'Inno64', name: 'Mazda 787B #55 Le Mans 1991 Winner', code: 'IN64-787B-55', color: '橙綠 #55 (Renown)', price: 210, status: 'wishlist', image: '', notes: '轉子引擎利曼冠軍經典。', createdAt: 1730000817000 },
-            { id: 'inno-add-18', brand: 'Inno64', name: 'Mazda RX-7 (FD3S) LBWK Super Silhouette', code: 'IN64-FD3SLB-R', color: '紅白黑 (Silhouette)', price: 195, status: 'wishlist', image: '', notes: '超誇張寬體尾翼造型。', createdAt: 1730000818000 },
-            { id: 'inno-add-19', brand: 'Inno64', name: 'Toyota Supra (A80) Top Secret GT300', code: 'IN64-A80TS-G', color: '金色 (Top Secret Gold)', price: 190, status: 'wishlist', image: '', notes: '經典 300km/h 挑戰賽戰車。', createdAt: 1730000819000 },
-            { id: 'inno-add-20', brand: 'Inno64', name: 'Toyota Sprinter Trueno (AE86) TRD N2', code: 'IN64-AE86-N2', color: '白 / 藍 / 紅 (TRD)', price: 175, status: 'wishlist', image: '', notes: '經典 N2 場地賽車寬體版。', createdAt: 1730000820000 },
-            // 新增：2026 年 INNO64 官方發表及香港預訂新製品 (17 款)
+            { id: 'arbox-extra-01', brand: 'AR Box', name: 'Pagani Zonda F', code: 'ARB-ZNF-RED', color: '碳纖維紅 / 黑', price: 245, status: 'wishlist', image: '', notes: '引擎蓋可開，Pagani 細節出色。', createdAt: 1730000851000 },
+            { id: 'arbox-extra-02', brand: 'AR Box', name: 'RUF CTR Yellowbird', code: 'ARB-RUF-YLW', color: '經典黃 (Yellow)', price: 215, status: 'wishlist', image: '', notes: '德國改裝傳奇 Yellowbird。', createdAt: 1730000852000 },
+            { id: 'arbox-extra-03', brand: 'AR Box', name: 'Mercedes-AMG G 63 2024', code: 'ARB-G63-BLK', color: '啞光黑 (Matte Black)', price: 220, status: 'wishlist', image: '', notes: '方正硬朗線條，車門質感好實淨。', createdAt: 1730000853000 },
+            { id: 'arbox-extra-04', brand: 'AR Box', name: 'Land Rover Defender 110 Camel Trophy', code: 'ARB-DEF110-CT', color: '駝峰黃 (Sandglow)', price: 230, status: 'wishlist', image: '', notes: '越野行李架及配件齊全。', createdAt: 1730000854000 },
+            { id: 'pr-extra-01', brand: 'Pop Race', name: 'Mazda RX-7 (FD3S) RE-Amemiya Widebody', code: 'PR64-REFD3S', color: '金屬藍 (Blue)', price: 175, status: 'wishlist', image: '', notes: 'RE雨宮經典寬體套件。', createdAt: 1730000855000 },
+            { id: 'pr-extra-02', brand: 'Pop Race', name: 'Nissan Skyline GT-R (R33) V-Spec 400R', code: 'PR64-400R-Y', color: '冠軍黃 (Yellow)', price: 185, status: 'wishlist', image: '', notes: '頭冚可開，展示 RB26 引擎細節。', createdAt: 1730000856000 },
+            { id: 'pr-extra-03', brand: 'Pop Race', name: 'Aston Martin Valkyrie', code: 'PR64-VALK-G', color: '英國賽車綠', price: 195, status: 'wishlist', image: '', notes: '空氣力學導流通道極具立體感。', createdAt: 1730000857000 },
+            { id: 'pr-extra-04', brand: 'Pop Race', name: 'Singer Porsche 911 DLS', code: 'PR64-DLS-G', color: '金屬灰 / 橙色內裝', price: 180, status: 'wishlist', image: '', notes: '復古氣冷保時捷神作。', createdAt: 1730000858000 },
+            { id: 'tlv-extra-01', brand: 'Tomytec (TLV)', name: 'Nissan Skyline GT-R (R34) V-Spec II Nür', code: 'LV-N-R34N', color: '千禧玉 (Millennium Jade)', price: 320, status: 'wishlist', image: '', notes: 'R34 最經典千禧玉塗裝。', createdAt: 1730000861000 },
+            { id: 'tlv-extra-02', brand: 'Tomytec (TLV)', name: 'Toyota Sprinter Trueno (AE86) 3door GT-APEX', code: 'LV-N284a', color: '白 / 黑熊貓配色', price: 260, status: 'wishlist', image: '', notes: '頭文字D 必備經典熊貓色。', createdAt: 1730000862000 },
+            { id: 'tlv-extra-03', brand: 'Tomytec (TLV)', name: 'Honda NSX Type S (NA2)', code: 'LV-N-NSXS', color: '印地黃 (Indy Yellow)', price: 255, status: 'wishlist', image: '', notes: '經典東瀛法拉利後期版。', createdAt: 1730000863000 },
+            { id: 'tlv-extra-04', brand: 'Tomytec (TLV)', name: 'Subaru Impreza 22B STi Version', code: 'LV-N-22B', color: 'WRC 藍色 / 金鈴', price: 280, status: 'wishlist', image: '', notes: '拉力賽傳奇寬體雙門 Impreza。', createdAt: 1730000864000 },
+            { id: 'inno-extra-01', brand: 'Inno64', name: 'Nissan Skyline GT-R (R34) Nismo Z-Tune', code: 'IN64-R34ZT', color: '銀色 (KY0)', price: 185, status: 'wishlist', image: '', notes: '連亞加力展示盒，漆面靚絕。', createdAt: 1730000871000 },
+            { id: 'inno-extra-02', brand: 'Inno64', name: 'Ferrari F40 LBWK', code: 'IN64-F40LB-W', color: '白色 (White)', price: 210, status: 'wishlist', image: '', notes: 'Liberty Walk 寬體改裝話題作。', createdAt: 1730000872000 },
+            { id: 'inno-extra-03', brand: 'Inno64', name: 'Mitsubishi Lancer Evolution IX', code: 'IN64-EVO9-R', color: '拉力紅 (Red)', price: 170, status: 'wishlist', image: '', notes: '經典街霸 Evo IX。', createdAt: 1730000873000 },
+            { id: 'inno-extra-04', brand: 'Inno64', name: 'Nissan Silvia (S15) Rocket Bunny', code: 'IN64-S15RB-B', color: '金屬藍 (Metallic Blue)', price: 180, status: 'wishlist', image: '', notes: '甩尾賽車寬體造型，拉花銳利。', createdAt: 1730000874000 },
+            { id: 'inno-add-01', brand: 'Inno64', name: 'Ferrari F40', code: 'IN64-F40-RED', color: '法拉利紅 (Rosso Corsa)', price: 215, status: 'wishlist', image: '', notes: '經典 F40 原裝街車版，連透明亞加力盒。', createdAt: 1730000881000 },
+            { id: 'inno-add-02', brand: 'Inno64', name: 'Ferrari F40 LM', code: 'IN64-F40LM-P', color: 'Pilot #34 塗裝', price: 220, status: 'wishlist', image: '', notes: '利曼賽車寬體版本。', createdAt: 1730000882000 },
+            { id: 'inno-add-03', brand: 'Inno64', name: 'Ferrari F40 LBWK Matte Black', code: 'IN64-F40LB-MB', color: '啞光黑 (Matte Black)', price: 225, status: 'wishlist', image: '', notes: 'LBWK 黑化版，氣場極強。', createdAt: 1730000883000 },
+            { id: 'inno-add-04', brand: 'Inno64', name: 'Ferrari F40 LBWK Chrome Silver', code: 'IN64-F40LB-CS', color: '電鍍銀 (Chrome Silver)', price: 240, status: 'wishlist', image: '', notes: '會場/限量熱門電鍍塗裝。', createdAt: 1730000884000 },
+            { id: 'inno-add-05', brand: 'Inno64', name: 'Ferrari 288 GTO', code: 'IN64-288GTO-R', color: '法拉利紅 (Red)', price: 210, status: 'wishlist', image: '', notes: 'Group B 經典躍馬超跑。', createdAt: 1730000885000 },
+            { id: 'inno-add-06', brand: 'Inno64', name: 'Ferrari F50', code: 'IN64-F50-Y', color: '法拉利黃 (Giallo Modena)', price: 215, status: 'wishlist', image: '', notes: 'F1 引擎血統經典 V12。', createdAt: 1730000886000 },
+            { id: 'inno-add-07', brand: 'Inno64', name: 'Nissan Skyline GT-R (R34) Top Secret', code: 'IN64-R34TS-G', color: '金色 (Top Secret Gold)', price: 195, status: 'wishlist', image: '', notes: 'Top Secret 招牌金漆。', createdAt: 1730000887000 },
+            { id: 'inno-add-08', brand: 'Inno64', name: 'Nissan Skyline GT-R (R34) Nismo R-Tune', code: 'IN64-R34RT-R', color: '紅色 (Active Red)', price: 185, status: 'wishlist', image: '', notes: 'Nismo 經典紅黑拉花。', createdAt: 1730000888000 },
+            { id: 'inno-add-09', brand: 'Inno64', name: 'Nissan Skyline GT-R (R32) Group A Calsonic', code: 'IN64-R32-CAL', color: '藍白 #12 (Calsonic)', price: 180, status: 'wishlist', image: '', notes: 'JTCC 經典 Calsonic 戰車。', createdAt: 1730000889000 },
+            { id: 'inno-add-10', brand: 'Inno64', name: 'Nissan Skyline GT-R (R33) 400R', code: 'IN64-R33-400R', color: '午夜紫 (Midnight Purple)', price: 190, status: 'wishlist', image: '', notes: 'Nismo 400R 經典限量車型。', createdAt: 1730000890000 },
+            { id: 'inno-add-11', brand: 'Inno64', name: 'Nissan Skyline 2000 GT-R (KPGC10) LBWK', code: 'IN64-KPGC10-LB', color: '白 / 藍 (Hakosuka)', price: 185, status: 'wishlist', image: '', notes: '老爺箱車寬體改裝。', createdAt: 1730000891000 },
+            { id: 'inno-add-12', brand: 'Inno64', name: 'Nissan Silvia (S14) Rocket Bunny', code: 'IN64-S14RB-W', color: '白色 (White)', price: 175, status: 'wishlist', image: '', notes: '後期 Kouki 火箭兔寬體。', createdAt: 1730000892000 },
+            { id: 'inno-add-13', brand: 'Inno64', name: 'Nissan Silvia (S13) Rocket Bunny V2', code: 'IN64-S13RB-P', color: '變色龍紫 (Chameleon)', price: 180, status: 'wishlist', image: '', notes: '寬體 S13 漆面反光效果出色。', createdAt: 1730000893000 },
+            { id: 'inno-add-14', brand: 'Inno64', name: 'Honda Civic Type R (FD2) Mugen RR', code: 'IN64-FD2-MRR', color: '米蘭紅 (Milano Red)', price: 190, status: 'wishlist', image: '', notes: '終極版自然吸氣 Civic。', createdAt: 1730000894000 },
+            { id: 'inno-add-15', brand: 'Inno64', name: 'Honda Civic (EG6) Spoon Sports', code: 'IN64-EG6-SPN', color: '藍黃 (Spoon 塗裝)', price: 180, status: 'wishlist', image: '', notes: 'Honda 本田迷必儲 Spoon 拉花。', createdAt: 1730000895000 },
+            { id: 'inno-add-16', brand: 'Inno64', name: 'Honda NSX-R (NA1) 1992', code: 'IN64-NSX-CW', color: '冠軍白 (Championship White)', price: 185, status: 'wishlist', image: '', notes: '第一代經典 Type R。', createdAt: 1730000896000 },
+            { id: 'inno-add-17', brand: 'Inno64', name: 'Mazda 787B #55 Le Mans 1991 Winner', code: 'IN64-787B-55', color: '橙綠 #55 (Renown)', price: 210, status: 'wishlist', image: '', notes: '轉子引擎利曼冠軍經典。', createdAt: 1730000897000 },
+            { id: 'inno-add-18', brand: 'Inno64', name: 'Mazda RX-7 (FD3S) LBWK Super Silhouette', code: 'IN64-FD3SLB-R', color: '紅白黑 (Silhouette)', price: 195, status: 'wishlist', image: '', notes: '超誇張寬體尾翼造型。', createdAt: 1730000898000 },
+            { id: 'inno-add-19', brand: 'Inno64', name: 'Toyota Supra (A80) Top Secret GT300', code: 'IN64-A80TS-G', color: '金色 (Top Secret Gold)', price: 190, status: 'wishlist', image: '', notes: '經典 300km/h 挑戰賽戰車。', createdAt: 1730000899000 },
+            { id: 'inno-add-20', brand: 'Inno64', name: 'Toyota Sprinter Trueno (AE86) TRD N2', code: 'IN64-AE86-N2', color: '白 / 藍 / 紅 (TRD)', price: 175, status: 'wishlist', image: '', notes: '經典 N2 場地賽車寬體版。', createdAt: 1730000900000 },
             { id: 'inno-2026-01', brand: 'Inno64', name: 'LB Silhouette WORKS GT 35GT-RR (With Chase Car)', code: 'IN64-R35LB-FF', color: '特別塗裝 / 連隱藏版機會', price: 195, status: 'wishlist', image: '', notes: '2026年 INNO64 新製品（來源：Tiny HK 預訂）。', createdAt: 1730000901000 },
             { id: 'inno-2026-02', brand: 'Inno64', name: 'PANDEM ROCKET BUNNY "POCKET BUNNY R34" Blue', code: 'IN64-R34PB-BLUE', color: 'Blue (藍)', price: 179, status: 'wishlist', image: '', notes: '2026年 INNO64 新製品（來源：Tiny HK 預訂）。', createdAt: 1730000902000 },
             { id: 'inno-2026-03', brand: 'Inno64', name: 'LIBERTY WALK KAIDO WORKS R32 (With Chase Car)', code: 'IN64-LBWK-R32-02', color: 'Kaido Works 塗裝', price: 195, status: 'wishlist', image: '', notes: '2026年 INNO64 新製品（來源：Tiny HK 預訂）。', createdAt: 1730000903000 },
@@ -911,68 +950,29 @@
             { id: 'inno-2026-14', brand: 'Inno64', name: 'DARWIN PRO AMG GT', code: 'IN64-AMGGT-DP01', color: 'Darwin Pro 寬體', price: 179, status: 'wishlist', image: '', notes: '2026年 INNO64 新製品（來源：Tiny HK）。', createdAt: 1730000914000 },
             { id: 'inno-2026-15', brand: 'Inno64', name: 'MAZDA AZ-1 LIBERTY WALK LB40 "PILOT"', code: 'IN64-LBWK-AZ1-01', color: 'Pilot 塗裝', price: 195, status: 'wishlist', image: '', notes: '2026年 INNO64 新製品（來源：Tiny HK）。', createdAt: 1730000915000 },
             { id: 'inno-2026-16', brand: 'Inno64', name: 'PANDEM ROCKET BUNNY E30 - Year of The Horse 2026 (With Gold Chase)', code: 'IN64-E30P-CNY26', color: '2026 馬年限定 (限量8888台)', price: 195, status: 'wishlist', image: '', notes: '2026年農曆新年限定版，有機會抽中金色 Chase Car。', createdAt: 1730000916000 },
-            { id: 'inno-2026-17', brand: 'Inno64', name: 'RWB 964 "INNO x BLACK CROW"', code: 'IN64-BC-RWB964-01', color: 'Black Crow 聯名', price: 180, status: 'wishlist', image: '', notes: '2026年 INNO64 聯名預訂款（預計2027年1月出貨）。', createdAt: 1730000917000 },
-            // 新增：Pop Race 28 款 Excel 資料 (已併入 Base)
-            { id: 'pr-sheet-01', brand: 'Pop Race', name: 'PANDEM CIVIC EG6 DARK CHROME', code: '', color: 'Dark Chrome', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001001000 },
-            { id: 'pr-sheet-02', brand: 'Pop Race', name: 'SINGER TARGA BRONZE CHROME', code: '', color: 'Bronze Chrome', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001002000 },
-            { id: 'pr-sheet-03', brand: 'Pop Race', name: 'PANDEM S2000 METALLIC BLUE', code: '', color: 'Metallic Blue', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001003000 },
-            { id: 'pr-sheet-04', brand: 'Pop Race', name: 'PANDEM GR YARIS DARK CHROME', code: '', color: 'Dark Chrome', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001004000 },
-            { id: 'pr-sheet-05', brand: 'Pop Race', name: 'KPGC110 KENMERI - WHITE', code: '', color: 'White', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001005000 },
-            { id: 'pr-sheet-06', brand: 'Pop Race', name: 'GOLF GTI MK2 DARK CHROME', code: '', color: 'Dark Chrome', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001006000 },
-            { id: 'pr-sheet-07', brand: 'Pop Race', name: 'LB-Super Silhouette 15 White Pink', code: '', color: 'White / Pink', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001007000 },
-            { id: 'pr-sheet-08', brand: 'Pop Race', name: 'Pandem Pocket Bunny 34 White', code: '', color: 'White', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001008000 },
-            { id: 'pr-sheet-09', brand: 'Pop Race', name: 'LB-ER34 Super Silhouette White Yellow', code: '', color: 'White / Yellow', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001009000 },
-            { id: 'pr-sheet-10', brand: 'Pop Race', name: 'Mercedes-AMG GT3 EVO UNO Racing NO.71 China GT Race 1', code: '', color: 'UNO Racing #71', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001010000 },
-            { id: 'pr-sheet-11', brand: 'Pop Race', name: 'POP Race x TS Exclusives 1:64 合金模型車 - RWB 930 STELLA ARTOIS GOLD CHROME (吸塑包裝)', code: '', color: 'Gold Chrome', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001011000 },
-            { id: 'pr-sheet-12', brand: 'Pop Race', name: '[新車模] Honda Integra (DC5) Type-R Championship White', code: '', color: 'Championship White', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001012000 },
-            { id: 'pr-sheet-13', brand: 'Pop Race', name: '[新車模] Honda Integra (DC2) Type-R Championship White', code: '', color: 'Championship White', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001013000 },
-            { id: 'pr-sheet-14', brand: 'Pop Race', name: 'POP Race x 拓意 1:64 合金模型車 - LB-Super Silhouette 15 Gold APAxpo 2026 Exclusive', code: '', color: 'Gold (APAxpo 2026)', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001014000 },
-            { id: 'pr-sheet-15', brand: 'Pop Race', name: 'POP Race x 拓意 1:64 合金模型車 - LB-Super Silhouette RX7 (FD3S) APAxpo 2026 Exclusive', code: '', color: 'APAxpo 2026 Exclusive', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001015000 },
-            { id: 'pr-sheet-16', brand: 'Pop Race', name: 'RX7 7-ELEVEN Amazing Toy Show Hong Kong 2026 Event Edition', code: '', color: '7-ELEVEN (ATSHK 2026)', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001016000 },
-            { id: 'pr-sheet-17', brand: 'Pop Race', name: 'AMG GT3 EVO 7-ELEVEN Amazing Toy Show Hong Kong 2026 Event Edition', code: '', color: '7-ELEVEN (ATSHK 2026)', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001017000 },
-            { id: 'pr-sheet-18', brand: 'Pop Race', name: 'MAZDA 787B JSPC 1991', code: '', color: 'JSPC 1991', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001018000 },
-            { id: 'pr-sheet-19', brand: 'Pop Race', name: 'Mercedes-AMG GT3 EVO Uno Racing China GT Race 2 Chrome #98 Momo Apaxpo 2026 Exclusive', code: '', color: 'Chrome #98 Momo', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001019000 },
-            { id: 'pr-sheet-20', brand: 'Pop Race', name: 'Mercedes-AMG GT3 EVO Uno Racing China GT Race 2 Chrome #71 Mumu Apaxpo 2026 Exclusive', code: '', color: 'Chrome #71 Mumu', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001020000 },
-            { id: 'pr-sheet-21', brand: 'Pop Race', name: 'Mazda RX7 FD3S Re-Amemiya VNDX 2026 Exclusive', code: '', color: 'VNDX 2026 Exclusive', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001021000 },
-            { id: 'pr-sheet-22', brand: 'Pop Race', name: 'Shelby Mustang GT500 VNDX 2026 Exclusive', code: '', color: 'VNDX 2026 Exclusive', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001022000 },
-            { id: 'pr-sheet-23', brand: 'Pop Race', name: 'LB-SUPER SILHOUETTE Set (Pop Race x Liberty Walk Hong Kong Exclusive)', code: '', color: 'Hong Kong Exclusive Set', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001023000 },
-            { id: 'pr-sheet-24', brand: 'Pop Race', name: 'POP Race 1:64 Enigma限定 合金模型車 - MAZDA RX7 (FC3S) RE-AMEMIYA PINK (吸塑包裝)(Chase特別版)', code: '', color: 'Pink (Chase 特別版)', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001024000 },
-            { id: 'pr-sheet-25', brand: 'Pop Race', name: 'POP Race 1:64 Enigma限定 合金模型車 - MAZDA RX7 (FC3S) RE-AMEMIYA PINK (吸塑包裝)', code: '', color: 'Pink', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001025000 },
-            { id: 'pr-sheet-26', brand: 'Pop Race', name: 'ASTON MARTIN VANTAGE GT3 BATHURST 12H 2020', code: '', color: 'Bathurst 12H 2020', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001026000 },
-            { id: 'pr-sheet-27', brand: 'Pop Race', name: '[新車模] RWB AE86 GOLD', code: '', color: 'Gold', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001027000 },
-            { id: 'pr-sheet-28', brand: 'Pop Race', name: '[新車模] PANDEM 280ZX RED', code: '', color: 'Red', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001028000 }
+            { id: 'inno-2026-17', brand: 'Inno64', name: 'RWB 964 "INNO x BLACK CROW"', code: 'IN64-BC-RWB964-01', color: 'Black Crow 聯名', price: 180, status: 'wishlist', image: '', notes: '2026年 INNO64 聯名預訂款（預計2027年1月出貨）。', createdAt: 1730000917000 }
         ];
 
+        // 全域狀態變數宣告
         let cars = [];
         let activeBrand = '全部';
         let activeStatus = 'all';
+        let uploadedImageData = '';
         let deleteTargetId = null;
         let quickUploadTargetId = null;
-        let photoSearchTargetId = null;
         let currentPhotoSearchQuery = '';
-        let uploadedImageData = '';
-
-        function dismissOfficialTip() {
-            const tip = document.getElementById('officialPhotoTip');
-            if (tip) tip.classList.add('hidden');
-            try { localStorage.setItem('hide_official_photo_tip_v1', '1'); } catch (err) {}
-        }
+        let photoSearchTargetId = null;
 
         function openOfficialPhotoSearch(brand, code, name, carId = null) {
-            const parts = [brand, code, name, '1:64', 'official'].filter(Boolean);
-            const queryText = parts.join(' ');
-            const searchUrl = `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(queryText)}`;
-
             photoSearchTargetId = carId;
+            const queryText = [brand, code, name, '1:64'].filter(Boolean).join(' ').trim();
             currentPhotoSearchQuery = queryText;
-
+            const searchUrl = `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(queryText)}`;
             let opened = false;
             try {
                 const win = window.open(searchUrl, '_blank', 'noopener,noreferrer');
-                if (win && !win.closed) opened = true;
-            } catch (err) {
-                opened = false;
-            }
+                if (win) opened = true;
+            } catch (e) {}
 
             if (!opened) {
                 document.getElementById('photoSearchQueryText').textContent = queryText;
@@ -993,25 +993,16 @@
 
         function copyPhotoSearchQuery() {
             if (!currentPhotoSearchQuery) return;
-            const textarea = document.createElement('textarea');
-            textarea.value = currentPhotoSearchQuery;
-            document.body.appendChild(textarea);
-            textarea.select();
-            try {
-                document.execCommand('copy');
-                showToast('已複製搜尋關鍵字！');
-            } catch (err) {
-                showToast('請手動選取上方關鍵字複製', 'info');
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(currentPhotoSearchQuery).then(() => {
+                    showToast('已複製搜尋關鍵字！');
+                }).catch(() => showToast('請手動選取上方關鍵字複製', 'info'));
             }
-            document.body.removeChild(textarea);
         }
 
         function applyPhotoSearchUrl() {
             const url = document.getElementById('photoSearchUrlInput').value.trim();
-            if (!url) {
-                showToast('請先貼上圖片網址', 'error');
-                return;
-            }
+            if (!url) return showToast('請先貼上圖片網址', 'error');
             if (photoSearchTargetId) {
                 const car = cars.find(c => c.id === photoSearchTargetId);
                 if (car) {
@@ -1041,10 +1032,7 @@
             const code = document.getElementById('carCode').value.trim();
             const name = document.getElementById('carName').value.trim();
             const carId = document.getElementById('carId').value || null;
-            if (!name && !code) {
-                showToast('請先輸入車款名稱或編號', 'error');
-                return;
-            }
+            if (!name && !code) return showToast('請先輸入車款名稱或編號', 'error');
             openOfficialPhotoSearch(brand, code, name, carId);
         }
 
@@ -1054,18 +1042,27 @@
                 if (raw) {
                     const parsed = JSON.parse(raw);
                     if (Array.isArray(parsed) && parsed.length > 0) {
-                        const existingIds = new Set(parsed.map(c => c.id));
-                        const newSamples = SAMPLE_CARS.filter(c => !existingIds.has(c.id));
-                        cars = [...parsed, ...newSamples];
-                        if (newSamples.length > 0) saveToStorage();
+                        cars = parsed;
                         return;
                     }
                 }
             } catch (err) {
                 console.error('讀取本機資料失敗：', err);
             }
-            cars = [...SAMPLE_CARS];
+            cars = SAMPLE_CARS.map(c => ({ ...c }));
             saveToStorage();
+        }
+
+        function resetToDefaultCatalog() {
+            cars = SAMPLE_CARS.map(c => ({ ...c }));
+            saveToStorage();
+            activeBrand = '全部';
+            activeStatus = 'all';
+            updateStatusTabUI();
+            renderBrandFilters();
+            renderGallery();
+            closeCloudAuthModal();
+            showToast(`已還原預設 ${SAMPLE_CARS.length} 款清單`);
         }
 
         function saveToStorage() {
@@ -1264,6 +1261,28 @@
             }
         }
 
+        function exportCSV() {
+            const headers = ['ID', '品牌', '車款名稱', '編號/系列', '顏色/塗裝', '價錢 (HK$)', '入手狀態', '備註', '圖片網址', '建立時間'];
+            const rows = cars.map(c => {
+                const imgVal = (c.image && c.image.startsWith('data:')) ? '[本機上傳圖片]' : (c.image || '');
+                const statusVal = c.status === 'owned' ? '已入手' : '未買';
+                const createdVal = c.createdAt ? new Date(c.createdAt).toLocaleString('zh-HK') : '';
+                return [c.id, c.brand, c.name, c.code, c.color, c.price || 0, statusVal, c.notes || '', imgVal, createdVal];
+            });
+            const escapeCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+            const csvContent = '\uFEFF' + [headers, ...rows].map(r => r.map(escapeCell).join(',')).join('\r\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `164_diecast_collection_${new Date().toISOString().slice(0, 10)}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('已匯出 Excel 表格 (CSV)！');
+        }
+
         function exportData() {
             const blob = new Blob([JSON.stringify(cars, null, 2)], { type: 'application/json' });
             const url = URL.createObjectURL(blob);
@@ -1277,67 +1296,78 @@
             showToast('已匯出 JSON 備份檔案！');
         }
 
-        function exportCSV() {
-            if (!cars || cars.length === 0) {
-                showToast('目前沒有車模資料可匯出', 'info');
-                return;
-            }
-            const headers = ['ID', '品牌', '車款名稱', '編號/系列', '顏色/塗裝', '價錢 (HK$)', '入手狀態', '備註', '圖片網址', '建立時間'];
-            const escapeCsv = (val) => {
-                const str = String(val ?? '');
-                if (str.includes('"') || str.includes(',') || str.includes('\n') || str.includes('\r')) {
-                    return `"${str.replace(/"/g, '""')}"`;
-                }
-                return str;
-            };
-            const rows = cars.map(c => [
-                c.id,
-                c.brand,
-                c.name,
-                c.code,
-                c.color,
-                c.price || 0,
-                c.status === 'owned' ? '已入手' : '未買',
-                c.notes,
-                (c.image && c.image.startsWith('data:')) ? '[本機上傳圖片]' : (c.image || ''),
-                c.createdAt ? new Date(c.createdAt).toLocaleString('zh-HK') : ''
-            ].map(escapeCsv).join(','));
-
-            // 加上 UTF-8 BOM (\uFEFF) 避免 Microsoft Excel 開啟中文亂碼
-            const csvContent = '\uFEFF' + [headers.map(escapeCsv).join(','), ...rows].join('\r\n');
-            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `164_diecast_collection_${new Date().toISOString().slice(0, 10)}.csv`;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
-            showToast(`已匯出 Excel (CSV) 檔案，共 ${cars.length} 部車模！`);
+        function normalizeImportedCars(rows) {
+            const existingMap = new Map(cars.map(c => [c.id, c]));
+            return rows.map((r, idx) => {
+                const id = String(r.ID || r.id || `imp-${Date.now()}-${idx}`).trim();
+                const existing = existingMap.get(id);
+                const rawStatus = String(r['入手狀態'] ?? r.status ?? 'wishlist').trim().toLowerCase();
+                const status = (rawStatus === 'owned' || rawStatus === '已入手' || rawStatus === '1' || rawStatus === 'true') ? 'owned' : 'wishlist';
+                const rawImg = String(r['圖片網址'] ?? r.image ?? existing?.image ?? '').trim();
+                const image = rawImg === '[本機上傳圖片]' ? (existing?.image || '') : rawImg;
+                return {
+                    id,
+                    brand: String(r['品牌'] ?? r.brand ?? existing?.brand ?? 'Mini GT').trim(),
+                    name: String(r['車款名稱'] ?? r.name ?? existing?.name ?? '未命名車模').trim(),
+                    code: String(r['編號/系列'] ?? r.code ?? existing?.code ?? '').trim(),
+                    color: String(r['顏色/塗裝'] ?? r.color ?? existing?.color ?? '').trim(),
+                    price: Number(r['價錢 (HK$)'] ?? r.price ?? existing?.price ?? 0) || 0,
+                    status,
+                    notes: String(r['備註'] ?? r.notes ?? existing?.notes ?? '').trim(),
+                    image,
+                    createdAt: Number(r.createdAt) || existing?.createdAt || (Date.now() + idx)
+                };
+            }).filter(c => c.name);
         }
 
         function importData(event) {
             const file = event.target.files[0];
             if (!file) return;
+            const ext = file.name.split('.').pop().toLowerCase();
             const reader = new FileReader();
+
             reader.onload = function (e) {
                 try {
-                    const imported = JSON.parse(e.target.result);
-                    if (!Array.isArray(imported)) throw new Error('格式不正確');
-                    cars = imported;
+                    let importedCars = [];
+                    if (ext === 'json') {
+                        const parsed = JSON.parse(e.target.result);
+                        if (!Array.isArray(parsed)) throw new Error('JSON 必須為陣列');
+                        importedCars = normalizeImportedCars(parsed);
+                    } else if (typeof XLSX !== 'undefined') {
+                        const data = new Uint8Array(e.target.result);
+                        const wb = XLSX.read(data, { type: 'array' });
+                        const ws = wb.Sheets[wb.SheetNames[0]];
+                        const rows = XLSX.utils.sheet_to_json(ws, { defval: '' });
+                        importedCars = normalizeImportedCars(rows);
+                    } else {
+                        throw new Error('不支援的檔案格式');
+                    }
+
+                    if (importedCars.length === 0) throw new Error('找不到有效車模資料');
+
+                    // 按 ID 合併更新，並保留未出現在匯入檔中的原有車模
+                    const mergedMap = new Map(cars.map(c => [c.id, c]));
+                    importedCars.forEach(item => mergedMap.set(item.id, item));
+                    cars = Array.from(mergedMap.values());
+
                     saveToStorage();
                     activeBrand = '全部';
                     renderBrandFilters();
                     renderGallery();
-                    showToast('已成功匯入備份資料！');
+                    showToast(`已成功匯入並合併 ${importedCars.length} 部車模（總計 ${cars.length} 部）！`);
                 } catch (err) {
-                    showToast('匯入失敗：請確認 JSON 檔案格式正確', 'error');
+                    console.error(err);
+                    showToast('匯入失敗：請確認檔案格式正確', 'error');
                 } finally {
                     event.target.value = '';
                 }
             };
-            reader.readAsText(file);
+
+            if (ext === 'json') {
+                reader.readAsText(file);
+            } else {
+                reader.readAsArrayBuffer(file);
+            }
         }
 
         function openCloudAuthModal() {
@@ -1354,15 +1384,11 @@
             modal.classList.remove('flex');
         }
 
-        function getCarsForCloud() {
-            return cars;
-        }
+        function getCarsForCloud() { return cars; }
 
         function applyCarsFromCloud(cloudCars) {
             if (!Array.isArray(cloudCars) || cloudCars.length === 0) return;
-            const existingSampleIds = new Set(cloudCars.map(c => c.id));
-            const newSamples = SAMPLE_CARS.filter(c => !existingSampleIds.has(c.id));
-            cars = [...cloudCars, ...newSamples];
+            cars = cloudCars;
             try { localStorage.setItem(STORAGE_KEY, JSON.stringify(cars)); } catch (e) {}
             renderBrandFilters();
             renderGallery();
@@ -1382,10 +1408,8 @@
             reader.onload = function (e) {
                 const img = new Image();
                 img.onload = function () {
-                    const maxW = 800;
-                    const maxH = 600;
-                    let w = img.width;
-                    let h = img.height;
+                    const maxW = 800, maxH = 600;
+                    let w = img.width, h = img.height;
                     if (w > maxW || h > maxH) {
                         const ratio = Math.min(maxW / w, maxH / h);
                         w = Math.round(w * ratio);
@@ -1394,13 +1418,10 @@
                     const canvas = document.createElement('canvas');
                     canvas.width = w;
                     canvas.height = h;
-                    const ctx = canvas.getContext('2d');
-                    ctx.drawImage(img, 0, 0, w, h);
+                    canvas.getContext('2d').drawImage(img, 0, 0, w, h);
                     callback(canvas.toDataURL('image/jpeg', 0.78));
                 };
-                img.onerror = function () {
-                    showToast('讀取圖片失敗', 'error');
-                };
+                img.onerror = function () { showToast('讀取圖片失敗', 'error'); };
                 img.src = e.target.result;
             };
             reader.readAsDataURL(file);
@@ -1412,19 +1433,14 @@
             const msgEl = document.getElementById('toastMessage');
             const iconEl = document.getElementById('toastIcon');
             if (!toast || !msgEl || !iconEl) return;
-
             msgEl.textContent = message;
-            if (type === 'error') {
-                iconEl.className = 'fa-solid fa-circle-xmark text-red-400';
-            } else if (type === 'info') {
-                iconEl.className = 'fa-solid fa-circle-info text-sky-400';
-            } else {
-                iconEl.className = 'fa-solid fa-circle-check text-emerald-400';
-            }
-
+            iconEl.className = type === 'error'
+                ? 'fa-solid fa-circle-xmark text-red-400'
+                : type === 'info'
+                    ? 'fa-solid fa-circle-info text-sky-400'
+                    : 'fa-solid fa-circle-check text-emerald-400';
             toast.classList.remove('translate-y-20', 'opacity-0');
             toast.classList.add('translate-y-0', 'opacity-100');
-
             clearTimeout(toastTimer);
             toastTimer = setTimeout(() => {
                 toast.classList.add('translate-y-20', 'opacity-0');
@@ -1513,10 +1529,7 @@
         function triggerQuickImageUpload(id) {
             quickUploadTargetId = id;
             const input = document.getElementById('quickImageUploadInput');
-            if (input) {
-                input.value = '';
-                input.click();
-            }
+            if (input) { input.value = ''; input.click(); }
         }
 
         function handleQuickImageUpload(event) {
@@ -1555,9 +1568,7 @@
             const brands = getAllBrands();
             select.innerHTML = brands.map(b => `<option value="${escapeHtml(b)}">${escapeHtml(b)}</option>`).join('') +
                 `<option value="__NEW__">+ 新增自訂品牌...</option>`;
-            if (brands.includes(selectedBrand)) {
-                select.value = selectedBrand;
-            }
+            if (brands.includes(selectedBrand)) select.value = selectedBrand;
             toggleCustomBrandInput();
         }
 
@@ -1589,12 +1600,8 @@
                 const radio = document.querySelector(`input[name="carStatus"][value="${car.status || 'wishlist'}"]`);
                 if (radio) radio.checked = true;
                 if (car.image) {
-                    if (car.image.startsWith('data:')) {
-                        uploadedImageData = car.image;
-                        document.getElementById('carImageUrl').value = '';
-                    } else {
-                        document.getElementById('carImageUrl').value = car.image;
-                    }
+                    if (car.image.startsWith('data:')) uploadedImageData = car.image;
+                    else document.getElementById('carImageUrl').value = car.image;
                     showImagePreview(car.image);
                 }
             } else {
@@ -1636,7 +1643,6 @@
 
         function renderGallery() {
             updateStats();
-
             const query = (document.getElementById('searchInput')?.value || '').trim().toLowerCase();
             const sort = document.getElementById('sortSelect')?.value || 'newest';
             const clearBtn = document.getElementById('clearSearchBtn');
@@ -1692,11 +1698,9 @@
                                     ${car.code ? `<span class="mt-1 text-[10px] font-mono px-2 py-0.5 rounded bg-black/30 text-slate-300">${escapeHtml(car.code)}</span>` : ''}
                                    </div>`
                             }
-
                             <span class="absolute top-2.5 left-2.5 text-[10px] font-bold px-2.5 py-1 rounded-full border backdrop-blur-md ${style.badge}">
                                 ${escapeHtml(car.brand)}
                             </span>
-
                             <button onclick="event.stopPropagation(); toggleStatus('${car.id}')" class="absolute top-2.5 right-2.5 text-[10px] font-bold px-2.5 py-1 rounded-full border backdrop-blur-md transition ${
                                 isOwned
                                     ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 hover:bg-emerald-500/30'
@@ -1704,7 +1708,6 @@
                             }">
                                 <i class="fa-solid ${isOwned ? 'fa-circle-check' : 'fa-heart'} mr-1"></i>${isOwned ? '已入手' : '未買'}
                             </button>
-
                             <div class="absolute bottom-2.5 right-2.5 flex items-center gap-1.5" onclick="event.stopPropagation()">
                                 <button onclick="searchOfficialPhotoById('${car.id}')" title="搜尋官方圖片" class="w-8 h-8 rounded-lg bg-black/65 hover:bg-sky-600 text-slate-200 hover:text-white border border-white/10 backdrop-blur-sm flex items-center justify-center text-xs transition">
                                     <i class="fa-solid fa-magnifying-glass"></i>
@@ -1714,20 +1717,15 @@
                                 </button>
                             </div>
                         </div>
-
                         <div class="p-4 flex-1 flex flex-col gap-2.5">
                             <div>
-                                <div class="flex items-start justify-between gap-2">
-                                    <h3 class="text-sm font-bold text-white leading-snug line-clamp-2">${escapeHtml(car.name)}</h3>
-                                </div>
+                                <h3 class="text-sm font-bold text-white leading-snug line-clamp-2">${escapeHtml(car.name)}</h3>
                                 <div class="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1.5 text-[11px] text-slate-400">
                                     ${car.code ? `<span class="font-mono text-slate-300 bg-slate-800/80 px-1.5 py-0.5 rounded">${escapeHtml(car.code)}</span>` : ''}
                                     ${car.color ? `<span class="truncate"><i class="fa-solid fa-palette mr-1 text-slate-500"></i>${escapeHtml(car.color)}</span>` : ''}
                                 </div>
                             </div>
-
                             ${car.notes ? `<p class="text-[11px] text-slate-400/90 line-clamp-2 leading-relaxed">${escapeHtml(car.notes)}</p>` : ''}
-
                             <div class="mt-auto pt-3 border-t border-showroom-border/80 flex items-center justify-between gap-2">
                                 <span class="text-sm font-extrabold ${car.price ? 'text-white' : 'text-slate-500'}">
                                     ${car.price ? `HK$${Number(car.price).toLocaleString()}` : '未定價'}
@@ -1766,8 +1764,6 @@
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import {
             getAuth,
-            signInAnonymously,
-            signInWithCustomToken,
             onAuthStateChanged,
             GoogleAuthProvider,
             signInWithPopup,
@@ -1807,6 +1803,7 @@
         function updateCloudUI(user) {
             const btnText = document.getElementById('cloudAuthText');
             const btnIcon = document.getElementById('cloudAuthIcon');
+            const dot = document.getElementById('syncDot');
             const signedInView = document.getElementById('cloudSignedInView');
             const signedOutView = document.getElementById('cloudSignedOutView');
             const emailEl = document.getElementById('cloudUserEmail');
@@ -1818,6 +1815,7 @@
             if (user && !user.isAnonymous) {
                 if (btnText) btnText.textContent = '已同步';
                 if (btnIcon) btnIcon.className = 'fa-solid fa-cloud-check text-emerald-400';
+                if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
                 if (signedInView) signedInView.classList.remove('hidden');
                 if (signedOutView) signedOutView.classList.add('hidden');
                 if (emailEl) emailEl.textContent = user.email || user.displayName || '雲端帳號';
@@ -1825,6 +1823,7 @@
             } else {
                 if (btnText) btnText.textContent = '雲端登入';
                 if (btnIcon) btnIcon.className = 'fa-solid fa-cloud';
+                if (dot) dot.className = 'w-2 h-2 rounded-full bg-slate-400';
                 if (signedInView) signedInView.classList.add('hidden');
                 if (signedOutView) signedOutView.classList.remove('hidden');
             }
@@ -1834,32 +1833,21 @@
             if (!db || !user) return;
             if (unsubscribeSnapshot) unsubscribeSnapshot();
             const userDocRef = doc(db, 'artifacts', appId, 'users', user.uid, 'collection', 'main');
-            unsubscribeSnapshot = onSnapshot(
-                userDocRef,
-                (snap) => {
-                    if (snap.exists()) {
-                        const data = snap.data();
-                        if (Array.isArray(data.cars)) {
-                            applyCarsFromCloud(data.cars);
-                        }
-                    } else if (!user.isAnonymous) {
-                        window.syncCarsToCloud(false);
-                    }
-                },
-                (err) => {
-                    console.error('雲端同步監聽失敗:', err);
+            unsubscribeSnapshot = onSnapshot(userDocRef, (snap) => {
+                if (snap.exists()) {
+                    const data = snap.data();
+                    if (Array.isArray(data.cars)) applyCarsFromCloud(data.cars);
+                } else if (!user.isAnonymous) {
+                    window.syncCarsToCloud(false);
                 }
-            );
+            }, (err) => console.error('雲端同步監聽失敗:', err));
         }
 
         window.syncCarsToCloud = async function (showMessage = false) {
             if (!db || !currentUser) return;
             try {
                 const userDocRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'collection', 'main');
-                await setDoc(userDocRef, {
-                    cars: getCarsForCloud(),
-                    updatedAt: Date.now()
-                });
+                await setDoc(userDocRef, { cars: getCarsForCloud(), updatedAt: Date.now() });
                 if (showMessage) showToast('已同步最新資料到雲端！', 'success');
             } catch (err) {
                 console.error('上傳雲端失敗:', err);
@@ -1876,8 +1864,7 @@
         window.cloudSignInWithGoogle = async function () {
             if (!auth) return showToast('尚未設定雲端設定碼 (firebaseConfig)', 'error');
             try {
-                const provider = new GoogleAuthProvider();
-                await signInWithPopup(auth, provider);
+                await signInWithPopup(auth, new GoogleAuthProvider());
                 showToast('Google 登入成功，已開啟自動雲端同步！', 'success');
             } catch (err) {
                 showToast('Google 登入失敗：' + (err.message || ''), 'error');
@@ -1925,24 +1912,11 @@
             app = initializeApp(firebaseConfig);
             auth = getAuth(app);
             db = getFirestore(app);
-
-            const initAuth = async () => {
-                try {
-                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                        await signInWithCustomToken(auth, __initial_auth_token);
-                    }
-                } catch (e) {
-                    console.warn('自訂登入略過:', e);
-                }
-            };
-
             onAuthStateChanged(auth, (user) => {
                 currentUser = user;
                 updateCloudUI(user);
                 if (user) startCloudListener(user);
             });
-
-            initAuth();
         } else {
             updateCloudUI(null);
         }
