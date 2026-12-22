@@ -84,6 +84,10 @@
                     <i class="fa-solid fa-download"></i>
                     <span class="hidden md:inline">匯出 JSON</span>
                 </button>
+                <button onclick="exportCSV()" title="匯出 Excel (CSV)" class="hidden sm:flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-emerald-900/50 hover:bg-emerald-800/70 text-emerald-200 border border-emerald-500/40 transition">
+                    <i class="fa-solid fa-file-csv"></i>
+                    <span class="hidden md:inline">匯出 CSV</span>
+                </button>
                 <label title="匯入備份 (JSON)" class="hidden sm:flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-slate-800/80 hover:bg-slate-700 text-slate-300 border border-slate-700 transition cursor-pointer">
                     <i class="fa-solid fa-upload"></i>
                     <span class="hidden md:inline">匯入</span>
@@ -105,6 +109,9 @@
             </button>
             <button onclick="exportData(); toggleMobileBackupMenu();" class="flex-1 flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-medium bg-slate-800 text-slate-200 border border-slate-700">
                 <i class="fa-solid fa-download"></i> 匯出備份 (JSON)
+            </button>
+            <button onclick="exportCSV(); toggleMobileBackupMenu();" class="flex-1 flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-medium bg-emerald-900/50 text-emerald-200 border border-emerald-500/40">
+                <i class="fa-solid fa-file-csv"></i> 匯出 Excel (CSV)
             </button>
             <label class="flex-1 flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-medium bg-slate-800 text-slate-200 border border-slate-700 cursor-pointer">
                 <i class="fa-solid fa-upload"></i> 匯入備份
@@ -1268,6 +1275,46 @@
             document.body.removeChild(a);
             URL.revokeObjectURL(url);
             showToast('已匯出 JSON 備份檔案！');
+        }
+
+        function exportCSV() {
+            if (!cars || cars.length === 0) {
+                showToast('目前沒有車模資料可匯出', 'info');
+                return;
+            }
+            const headers = ['ID', '品牌', '車款名稱', '編號/系列', '顏色/塗裝', '價錢 (HK$)', '入手狀態', '備註', '圖片網址', '建立時間'];
+            const escapeCsv = (val) => {
+                const str = String(val ?? '');
+                if (str.includes('"') || str.includes(',') || str.includes('\n') || str.includes('\r')) {
+                    return `"${str.replace(/"/g, '""')}"`;
+                }
+                return str;
+            };
+            const rows = cars.map(c => [
+                c.id,
+                c.brand,
+                c.name,
+                c.code,
+                c.color,
+                c.price || 0,
+                c.status === 'owned' ? '已入手' : '未買',
+                c.notes,
+                (c.image && c.image.startsWith('data:')) ? '[本機上傳圖片]' : (c.image || ''),
+                c.createdAt ? new Date(c.createdAt).toLocaleString('zh-HK') : ''
+            ].map(escapeCsv).join(','));
+
+            // 加上 UTF-8 BOM (\uFEFF) 避免 Microsoft Excel 開啟中文亂碼
+            const csvContent = '\uFEFF' + [headers.map(escapeCsv).join(','), ...rows].join('\r\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `164_diecast_collection_${new Date().toISOString().slice(0, 10)}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast(`已匯出 Excel (CSV) 檔案，共 ${cars.length} 部車模！`);
         }
 
         function importData(event) {
