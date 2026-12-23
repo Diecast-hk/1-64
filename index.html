@@ -853,6 +853,66 @@
             "ARbox|斯巴鲁 BRZ 2023款 灰色 1/64",
             "ARbox|斯巴鲁 BRZ 2023款 蓝色 1/64",
             "ARbox|路虎卫士90 2023款 致敬版 1/64",
+            "ARbox|路虎卫士90 2023款 75周年纪念版 1/64",
+            "ARbox|路虎卫士90 2023款 亚光灰纪念版 1/64",
+            "ARbox|路虎卫士110 2022款 致敬版 1/64",
+            "ARbox|路虎卫士110 2023款 75周年纪念版 1/64",
+            "ARbox|路虎卫士110 2023款 亚光灰纪念版 1/64",
+            "ARbox|博速550探险版 2017款 亚光黑 1/64",
+            "ARbox|博速 G-Class 探险套件版 2020款 金属铜 1/64",
+            "ARbox|帕加尼 Zonda R 亚光碳纤维 1/64",
+            "ARbox|宝马 M3（E30）黑色 1/64",
+            "ARbox|帕加尼 Zonda R 白色 1/64",
+            "ARbox|RUF Rodeo 概念原型车 展会纪念版 1/64",
+            "ARbox|梅赛德斯-迈巴赫S级 2021款 曜石黑 1/64",
+            "ARbox|梅赛德斯-迈巴赫S级 2021款 钻石白 1/64",
+            "ARbox|梅赛德斯-迈巴赫S级 2021款 时空银 1/64",
+            "ARbox|梅赛德斯-迈巴赫S级 2021款 时空银/曜石黑 1/64",
+            "ARbox|梅赛德斯-迈巴赫S级 2021款 曜石黑/钻石白 1/64",
+            "ARbox|梅赛德斯-迈巴赫S级 2021款 卡拉哈里金/碧玺红 1/64",
+            "ARbox|梅赛德斯-迈巴赫S级 2021款 熔岩红 1/64",
+            "ARbox|梅赛德斯-迈巴赫S级 2021款 碧玺红/曜石黑 1/64",
+            "ARbox|梅赛德斯-迈巴赫S级 2021款 亚光黑 1/64",
+            "ARbox|梅赛德斯-AMG S 63 E Performance 2023款 亮贝母白 1/64（自销款）",
+            "ARbox|梅赛德斯-迈巴赫S级 2021款 复古蓝 1/64",
+            "ARbox|博速 800 探险版 XLP 2020款 黑色 1/64",
+            "ARbox|博速 800 探险版 XLP 2020款 白色 1/64",
+            "ARbox|博速 800 探险版 XLP 2020款 亚光黑 1/64",
+            "ARbox|博速 800 探险版 XLP 2020款 亚光橄榄绿 1/64",
+            "ARbox|博速550探险版 2017款 蓝色 1/64"
+        ];
+
+        ARMODEL_RAW_LIST.forEach((line, idx) => {
+            const [rawBrand, rawName] = line.split('|');
+            SAMPLE_CARS.push({
+                id: `armodel-${String(idx + 1).padStart(3, '0')}`,
+                brand: rawBrand === 'BBR' ? 'BBR' : 'AR Box',
+                name: rawName,
+                code: '',
+                color: '',
+                price: 0,
+                status: 'wishlist',
+                image: '',
+                notes: '來源：AR Model 官網 1:64 清單',
+                createdAt: 1730000500000 + idx
+            });
+        });
+
+        let cars = [];
+        let activeBrand = '全部';
+        let activeStatus = 'all';
+        let deleteTargetId = null;
+        let uploadedImageData = '';
+        let quickUploadTargetId = null;
+        let photoSearchTargetId = null;
+        let currentPhotoSearchQuery = '';
+
+        function dismissOfficialTip() {
+            const tip = document.getElementById('officialPhotoTip');
+            if (tip) tip.classList.add('hidden');
+            try { localStorage.setItem('hide_official_photo_tip_v1', '1'); } catch (e) {}
+        }
+
         async function fetchDefaultCarsFromFile() {
             try {
                 const res = await fetch(DEFAULT_JSON_URL, { cache: 'no-store' });
@@ -990,36 +1050,6 @@
             const carId = document.getElementById('carId').value || null;
             if (!name && !code) return showToast('請先輸入車款名稱或編號', 'error');
             openOfficialPhotoSearch(brand, code, name, carId);
-        }
-
-        function loadFromStorage() {
-            try {
-                const raw = localStorage.getItem(STORAGE_KEY);
-                if (raw) {
-                    const parsed = JSON.parse(raw);
-                    if (Array.isArray(parsed) && parsed.length > 0) {
-                        cars = parsed;
-                        return;
-                    }
-                }
-            } catch (err) {
-                console.error('讀取本機資料失敗：', err);
-            }
-            // 確保首次載入所有預設車款一律為 wishlist (已入手 = 0)
-            cars = SAMPLE_CARS.map(c => ({ ...c, status: 'wishlist' }));
-            saveToStorage();
-        }
-
-        function resetToDefaultCatalog() {
-            cars = SAMPLE_CARS.map(c => ({ ...c, status: 'wishlist' }));
-            saveToStorage();
-            activeBrand = '全部';
-            activeStatus = 'all';
-            updateStatusTabUI();
-            renderBrandFilters();
-            renderGallery();
-            closeCloudAuthModal();
-            showToast(`已還原預設 ${SAMPLE_CARS.length} 款清單`);
         }
 
         function saveToStorage() {
