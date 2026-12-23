@@ -576,7 +576,8 @@
     </div>
 
     <script>
-        const STORAGE_KEY = 'diecast_164_collection_hk_v3';
+        const STORAGE_KEY = 'diecast_164_collection_hk_v4';
+        const DEFAULT_JSON_URL = 'cars_default.json';
         const DEFAULT_BRANDS = [
             'AR Box',
             'BBR',
@@ -602,7 +603,7 @@
 
         const SAMPLE_CARS = [
             // Tomytec (TLV) 經典及 2026 新製品
-            { id: 'sample-1', brand: 'Tomytec (TLV)', name: 'Isuzu Erga 日野巴士 (東武/國際興業塗裝)', code: 'LV-N245a', color: '銀灰 / 綠間', price: 530, status: 'wishlist', image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQxUFiuPg25Ft1v4ltaApr4iO3IaA5TUa7IJxkyli-FyA&s=10', notes: '經典日本路線巴士，細節極高，已放喺展示櫃最上層。', createdAt: 1730000001000 },
+            { id: 'sample-1', brand: 'Tomytec (TLV)', name: 'Isuzu Erga 日野巴士 (東武/國際興業塗裝)', code: 'LV-N245a', color: '銀灰 / 綠間', price: 580, status: 'wishlist', image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQxUFiuPg25Ft1v4ltaApr4iO3IaA5TUa7IJxkyli-FyA&s=10', notes: '經典日本路線巴士，細節極高，已放喺展示櫃最上層。', createdAt: 1730000001000 },
             { id: 'sample-3', brand: 'Tomytec (TLV)', name: 'Nissan Fairlady Z Version NISMO (White) Tsugio Matsuda', code: 'LV-N', color: '白色', price: 245, status: 'wishlist', image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTXFhIvlTFXUrSBw-ES7RzDxuxOYjgi389aRv_9TTF6fA&s', notes: '等緊特價入手。', createdAt: 1730000003000 },
             { id: 'tlv-2026-01', brand: 'Tomytec (TLV)', name: 'ランボルギーニ ミウラ S (Lamborghini Miura S)', code: 'LV', color: '白 (White)', price: 0, status: 'wishlist', image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQAleSkwNevC2tvDQmIEXavvzwRt94aMjwHk5bYH2FlQQ&s=10', notes: '來源：minicar.tomytec.co.jp/news/ (2026.12.10 發表新製品)。', createdAt: 1730000101000 },
             { id: 'tlv-2026-02', brand: 'Tomytec (TLV)', name: 'ランボルギーニ ミウラ S (Lamborghini Miura S)', code: 'LV', color: 'ブルーメタリック (金屬藍)', price: 0, status: 'wishlist', image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRe88Lt9ZwwoZSiNcLOd1bR74wktFZWDgMnWn9kokm7fA&s=10', notes: '來源：minicar.tomytec.co.jp/news/ (2026.12.10 發表新製品)。', createdAt: 1730000102000 },
@@ -661,7 +662,7 @@
             { id: 'pr-sheet-18', brand: 'Pop Race', name: 'MAZDA 787B JSPC 1991', code: '', color: 'JSPC 1991', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001018000 },
             { id: 'pr-sheet-19', brand: 'Pop Race', name: 'Mercedes-AMG GT3 EVO Uno Racing China GT Race 2 Chrome #98 Momo Apaxpo 2026 Exclusive', code: '', color: 'Chrome #98 Momo', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001019000 },
             { id: 'pr-sheet-20', brand: 'Pop Race', name: 'Mercedes-AMG GT3 EVO Uno Racing China GT Race 2 Chrome #71 Mumu Apaxpo 2026 Exclusive', code: '', color: 'Chrome #71 Mumu', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001020000 },
-            { id: 'pr-sheet-21', brand: 'Pop Race', name: 'Mazda RX7 FD3S Re-Amemiya VNDX 2026 Exclusive', code: '', color: 'VNDX 2026 Exclusive', price: 0, status: 'wishlist', image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcT4UyQU-nohiv9dUAMzM8sHrZWR0KMKExwkVIqXYh4m-w&s', notes: '由 Excel 匯入', createdAt: 1735001021000 },
+            { id: 'pr-sheet-21', brand: 'Pop Race', name: 'Mazda RX7 FD3S Re-Amemiya VNDX 2026 Exclusive', code: '', color: 'VNDX 2026 Exclusive', price: 0, status: 'owned', image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcT4UyQU-nohiv9dUAMzM8sHrZWR0KMKExwkVIqXYh4m-w&s', notes: '由 Excel 匯入', createdAt: 1735001021000 },
             { id: 'pr-sheet-22', brand: 'Pop Race', name: 'Shelby Mustang GT500 VNDX 2026 Exclusive', code: '', color: 'VNDX 2026 Exclusive', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001022000 },
             { id: 'pr-sheet-23', brand: 'Pop Race', name: 'LB-SUPER SILHOUETTE Set (Pop Race x Liberty Walk Hong Kong Exclusive)', code: '', color: 'Hong Kong Exclusive Set', price: 0, status: 'wishlist', image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQoQ4xfIoel-OxfK6oeqSZCsKLHlFzK_MvzlOIxUrChrw&s=10', notes: '由 Excel 匯入', createdAt: 1735001023000 },
             { id: 'pr-sheet-24', brand: 'Pop Race', name: 'POP Race 1:64 Enigma限定 合金模型車 - MAZDA RX7 (FC3S) RE-AMEMIYA PINK (吸塑包裝)(Chase特別版)', code: '', color: 'Pink (Chase 特別版)', price: 0, status: 'wishlist', image: 'https://www.hobbydigi.com/media/catalog/product/cache/image/700x700/e9c3970ab036de70892d86c6d221abfe/p/o/pop_race_1_64_enigma_exclusive_diecast_model_car_-_mazda_rx7_fc3s_re-amemiya_pink_blister_packaging_chase_limited_edition__250721075624.jpg', notes: '由 Excel 匯入', createdAt: 1735001024000 },
@@ -852,64 +853,64 @@
             "ARbox|斯巴鲁 BRZ 2023款 灰色 1/64",
             "ARbox|斯巴鲁 BRZ 2023款 蓝色 1/64",
             "ARbox|路虎卫士90 2023款 致敬版 1/64",
-            "ARbox|路虎卫士90 2023款 75周年纪念版 1/64",
-            "ARbox|路虎卫士90 2023款 亚光灰纪念版 1/64",
-            "ARbox|路虎卫士110 2022款 致敬版 1/64",
-            "ARbox|路虎卫士110 2023款 75周年纪念版 1/64",
-            "ARbox|路虎卫士110 2023款 亚光灰纪念版 1/64",
-            "ARbox|博速550探险版 2017款 亚光黑 1/64",
-            "ARbox|博速 G-Class 探险套件版 2020款 金属铜 1/64",
-            "ARbox|帕加尼 Zonda R 亚光碳纤维 1/64",
-            "ARbox|宝马 M3（E30）黑色 1/64",
-            "ARbox|帕加尼 Zonda R 白色 1/64",
-            "ARbox|RUF Rodeo 概念原型车 展会纪念版 1/64",
-            "ARbox|梅赛德斯-迈巴赫S级 2021款 曜石黑 1/64",
-            "ARbox|梅赛德斯-迈巴赫S级 2021款 钻石白 1/64",
-            "ARbox|梅赛德斯-迈巴赫S级 2021款 时空银 1/64",
-            "ARbox|梅赛德斯-迈巴赫S级 2021款 时空银/曜石黑 1/64",
-            "ARbox|梅赛德斯-迈巴赫S级 2021款 曜石黑/钻石白 1/64",
-            "ARbox|梅赛德斯-迈巴赫S级 2021款 卡拉哈里金/碧玺红 1/64",
-            "ARbox|梅赛德斯-迈巴赫S级 2021款 熔岩红 1/64",
-            "ARbox|梅赛德斯-迈巴赫S级 2021款 碧玺红/曜石黑 1/64",
-            "ARbox|梅赛德斯-迈巴赫S级 2021款 亚光黑 1/64",
-            "ARbox|梅赛德斯-AMG S 63 E Performance 2023款 亮贝母白 1/64（自销款）",
-            "ARbox|梅赛德斯-迈巴赫S级 2021款 复古蓝 1/64",
-            "ARbox|博速 800 探险版 XLP 2020款 黑色 1/64",
-            "ARbox|博速 800 探险版 XLP 2020款 白色 1/64",
-            "ARbox|博速 800 探险版 XLP 2020款 亚光黑 1/64",
-            "ARbox|博速 800 探险版 XLP 2020款 亚光橄榄绿 1/64",
-            "ARbox|博速550探险版 2017款 蓝色 1/64"
-        ];
-        ARMODEL_RAW_LIST.forEach((entry, idx) => {
-            const [rawBrand, name] = entry.split('|');
-            SAMPLE_CARS.push({
-                id: `armodel-164-${String(idx + 1).padStart(3, '0')}`,
-                brand: rawBrand === 'BBR' ? 'BBR' : 'AR Box',
-                name,
-                code: '',
-                color: '',
-                price: 0,
-                status: 'wishlist',
-                image: '',
-                notes: '來源：AR Model 官網 1:64 清單',
-                createdAt: 1736000001000 + idx
-            });
-        });
+        async function fetchDefaultCarsFromFile() {
+            try {
+                const res = await fetch(DEFAULT_JSON_URL, { cache: 'no-store' });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const data = await res.json();
+                if (Array.isArray(data) && data.length > 0) {
+                    return data;
+                }
+            } catch (err) {
+                console.warn('未能讀取外部 cars_default.json，改用內置預設清單：', err);
+            }
+            return null;
+        }
 
-        // 全域狀態變數宣告
-        let cars = [];
-        let activeBrand = '全部';
-        let activeStatus = 'all';
-        let uploadedImageData = '';
-        let deleteTargetId = null;
-        let quickUploadTargetId = null;
-        let currentPhotoSearchQuery = '';
-        let photoSearchTargetId = null;
+        async function loadFromStorage() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed) && parsed.length > 0) {
+                        cars = parsed;
+                        return;
+                    }
+                }
+            } catch (err) {
+                console.error('讀取本機資料失敗：', err);
+            }
 
-        function dismissOfficialTip() {
-            const tip = document.getElementById('officialPhotoTip');
-            if (tip) tip.classList.add('hidden');
-            try { localStorage.setItem('hide_official_photo_tip_v1', '1'); } catch (e) {}
+            // 優先讀取同資料夾嘅 cars_default.json (例如完整 530 架車)
+            const externalCars = await fetchDefaultCarsFromFile();
+            if (externalCars) {
+                cars = externalCars;
+                saveToStorage();
+                showToast(`已自動從 cars_default.json 載入 ${cars.length} 架車模！`);
+                return;
+            }
+
+            // 退回使用內置預設清單
+            cars = SAMPLE_CARS.map(c => ({ ...c, status: 'wishlist' }));
+            saveToStorage();
+        }
+
+        async function resetToDefaultCatalog() {
+            const externalCars = await fetchDefaultCarsFromFile();
+            if (externalCars) {
+                cars = externalCars;
+                showToast(`已從 cars_default.json 還原 ${cars.length} 架車模！`);
+            } else {
+                cars = SAMPLE_CARS.map(c => ({ ...c, status: 'wishlist' }));
+                showToast(`已還原內置預設 ${SAMPLE_CARS.length} 款清單`);
+            }
+            saveToStorage();
+            activeBrand = '全部';
+            activeStatus = 'all';
+            updateStatusTabUI();
+            renderBrandFilters();
+            renderGallery();
+            closeCloudAuthModal();
         }
 
         function openOfficialPhotoSearch(brand, code, name, carId = null) {
@@ -1701,14 +1702,14 @@
             }).join('');
         }
 
-        document.addEventListener('DOMContentLoaded', () => {
+        document.addEventListener('DOMContentLoaded', async () => {
             try {
                 if (localStorage.getItem('hide_official_photo_tip_v1') === '1') {
                     const tip = document.getElementById('officialPhotoTip');
                     if (tip) tip.classList.add('hidden');
                 }
             } catch (err) {}
-            loadFromStorage();
+            await loadFromStorage();
             updateStatusTabUI();
             renderBrandFilters();
             renderGallery();
