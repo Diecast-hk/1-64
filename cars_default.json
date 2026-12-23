@@ -245,7 +245,7 @@
     "price": 0,
     "notes": "由 Excel 匯入",
     "color": "VNDX 2026 Exclusive",
-    "status": "owned",
+    "status": "wishlist",
     "code": "",
     "id": "pr-sheet-21",
     "image": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcT4UyQU-nohiv9dUAMzM8sHrZWR0KMKExwkVIqXYh4m-w&s",
@@ -2323,7 +2323,7 @@
     "code": "PR64-P334",
     "id": "pr-p3-34",
     "image": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTZfCri1osFR1A4ZSwMEuJSkX9OWiCY7ABl1aTHDQlqXA&s=10",
-    "status": "owned",
+    "status": "wishlist",
     "name": "POP RACE x Enigma MAZDA RX7 (FD3S) BLUE / WHITE",
     "createdAt": 1730000634000
   },
