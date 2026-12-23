@@ -576,7 +576,7 @@
     </div>
 
     <script>
-        const STORAGE_KEY = 'diecast_164_collection_hk_v1';
+        const STORAGE_KEY = 'diecast_164_collection_hk_v2';
         const DEFAULT_BRANDS = [
             'AR Box',
             'BBR',
@@ -914,7 +914,8 @@
             } catch (err) {
                 console.error('讀取本機資料失敗：', err);
             }
-            cars = SAMPLE_CARS.map(c => ({ ...c }));
+            // 確保首次載入所有預設車款一律為 wishlist (已入手 = 0)
+            cars = SAMPLE_CARS.map(c => ({ ...c, status: 'wishlist' }));
             saveToStorage();
         }
 
