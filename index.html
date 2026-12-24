@@ -580,12 +580,34 @@
                             <i class="fa-solid fa-broom"></i>
                             <span>一鍵清理重複 AR Box / 大圖</span>
                         </button>
-                        <button type="button" onclick="resetToDefaultCatalog()" class="w-full py-2 px-3 rounded-xl font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition flex items-center justify-center gap-1.5">
-                            <i class="fa-solid fa-rotate-left"></i>
-                            <span>還原預設清單 (cars_default.json)</span>
+                        <button type="button" onclick="promptResetDefault()" class="w-full py-2 px-3 rounded-xl font-semibold bg-red-950/60 hover:bg-red-900/70 text-red-200 border border-red-500/40 transition flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-triangle-exclamation text-red-400"></i>
+                            <span>還原預設清單（注意：會覆蓋現有紀錄）</span>
                         </button>
                     </div>
                 </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 還原預設清單 二次確認 Modal -->
+    <div id="resetDefaultModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4">
+        <div class="absolute inset-0 bg-black/80 backdrop-blur-sm" onclick="closeResetDefaultModal()"></div>
+        <div class="relative w-full max-w-sm bg-showroom-card border border-red-500/50 rounded-2xl p-5 shadow-2xl space-y-4">
+            <div class="flex items-start gap-3">
+                <div class="w-10 h-10 rounded-full bg-red-500/15 text-red-400 flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-triangle-exclamation text-lg"></i>
+                </div>
+                <div>
+                    <h3 class="font-bold text-white text-base">確定要還原預設清單？</h3>
+                    <p class="text-xs text-slate-300 mt-1.5 leading-relaxed">
+                        此操作會用 <span class="font-mono text-red-300">cars_default.json</span> <strong class="text-red-400">完全覆蓋</strong>你現有的所有車模、「已入手」狀態、相片與備註，且無法復原！
+                    </p>
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="button" onclick="closeResetDefaultModal()" class="px-4 py-2 rounded-xl text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 transition">取消</button>
+                <button type="button" onclick="confirmResetDefault()" class="px-4 py-2 rounded-xl text-xs font-bold bg-red-600 hover:bg-red-500 text-white shadow-lg shadow-red-900/40 transition">確認還原（覆蓋現有資料）</button>
             </div>
         </div>
     </div>
@@ -1037,6 +1059,25 @@
             renderBrandFilters();
             renderGallery();
             closeCloudAuthModal();
+        }
+
+        function promptResetDefault() {
+            const modal = document.getElementById('resetDefaultModal');
+            if (!modal) return;
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeResetDefaultModal() {
+            const modal = document.getElementById('resetDefaultModal');
+            if (!modal) return;
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        async function confirmResetDefault() {
+            closeResetDefaultModal();
+            await resetToDefaultCatalog();
         }
 
         // 一鍵清除超長 base64 大圖及重複的 AR Box / BBR 車款
