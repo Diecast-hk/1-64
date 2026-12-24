@@ -543,6 +543,53 @@
                     </div>
                 </div>
 
+                <div id="cloudSignedOutView" class="space-y-4">
+                    <div id="cloudConfigNotice" class="hidden bg-amber-950/40 border border-amber-500/40 rounded-xl p-3 text-amber-200 leading-relaxed">
+                        尚未偵測到有效的 Firebase 設定碼。
+                    </div>
+                    <p class="text-slate-300 leading-relaxed">
+                        登入後即可將你的 1:64 車模收藏自動備份至雲端，手機與電腦隨時同步！
+                    </p>
+                    <button type="button" onclick="cloudSignInWithGoogle()" class="w-full py-2.5 px-4 rounded-xl text-sm font-bold bg-white hover:bg-slate-100 text-slate-900 shadow transition flex items-center justify-center gap-2">
+                        <i class="fa-brands fa-google text-red-500"></i>
+                        <span>使用 Google 帳號登入</span>
+                    </button>
+                    <div class="relative flex items-center py-1">
+                        <div class="flex-grow border-t border-showroom-border"></div>
+                        <span class="flex-shrink mx-3 text-[10px] text-slate-500 uppercase">或使用 Email</span>
+                        <div class="flex-grow border-t border-showroom-border"></div>
+                    </div>
+                    <div class="space-y-2">
+                        <input type="email" id="cloudEmailInput" placeholder="輸入 Email 地址" class="w-full bg-showroom-bg border border-showroom-border rounded-xl px-3.5 py-2 text-sm text-white placeholder-slate-500 focus:border-indigo-500 outline-none">
+                        <input type="password" id="cloudPasswordInput" placeholder="輸入密碼（註冊需至少 6 位）" class="w-full bg-showroom-bg border border-showroom-border rounded-xl px-3.5 py-2 text-sm text-white placeholder-slate-500 focus:border-indigo-500 outline-none">
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button type="button" onclick="cloudSignInEmail()" class="py-2.5 px-3 rounded-xl font-bold bg-indigo-600 hover:bg-indigo-500 text-white transition">
+                            Email 登入
+                        </button>
+                        <button type="button" onclick="cloudRegisterEmail()" class="py-2.5 px-3 rounded-xl font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+                            註冊新帳號
+                        </button>
+                    </div>
+                </div>
+
+                <div class="pt-3 border-t border-showroom-border space-y-2">
+                    <p class="text-[11px] font-semibold text-slate-400">資料維護工具</p>
+                    <div class="grid grid-cols-1 gap-2">
+                        <button type="button" onclick="cleanBase64AndDuplicates()" class="w-full py-2 px-3 rounded-xl font-medium bg-amber-950/60 hover:bg-amber-900/70 text-amber-200 border border-amber-500/30 transition flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-broom"></i>
+                            <span>一鍵清理重複 AR Box / 大圖</span>
+                        </button>
+                        <button type="button" onclick="resetToDefaultCatalog()" class="w-full py-2 px-3 rounded-xl font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-rotate-left"></i>
+                            <span>還原預設清單 (cars_default.json)</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- 匯入模式選擇 Modal (覆蓋 vs 合併) -->
     <div id="importModeModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4">
         <div class="absolute inset-0 bg-black/75 backdrop-blur-sm" onclick="closeImportModeModal()"></div>
