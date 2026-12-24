@@ -1442,25 +1442,39 @@
 
         function normalizeImportedCars(rows) {
             const existingMap = new Map(cars.map(c => [c.id, c]));
+            // 清理 Excel/CSV 常見的隱藏空格與 BOM 字元 (\uFEFF, \u00A0)
+            const cleanKey = (k) => String(k || '').replace(/[\uFEFF\u00A0\s]+/g, '').trim();
+            const getField = (row, keys) => {
+                for (const rawKey of Object.keys(row)) {
+                    const ck = cleanKey(rawKey);
+                    if (keys.some(k => ck === cleanKey(k))) {
+                        return row[rawKey];
+                    }
+                }
+                return undefined;
+            };
+
             return rows.map((r, idx) => {
-                const id = String(r.ID || r.id || `imp-${Date.now()}-${idx}`).trim();
+                const id = String(getField(r, ['ID', 'id']) ?? `imp-${Date.now()}-${idx}`).trim();
                 const existing = existingMap.get(id);
                 const rawStatus = String(
-                    r['入手狀態'] ?? r['狀態'] ?? r['已入手'] ?? r.status ?? 'wishlist'
-                ).trim().toLowerCase();
-                const ownedKeywords = ['owned', '已入手', '已買', '入手', '已購入', '有', 'yes', 'y', '1', 'true', '✓', '✔'];
-                const status = ownedKeywords.includes(rawStatus) ? 'owned' : 'wishlist';
-                const rawImg = String(r['圖片網址'] ?? r.image ?? existing?.image ?? '').trim();
+                    getField(r, ['入手狀態', '狀態', '已入手', 'status']) ?? 'wishlist'
+                ).replace(/[\uFEFF\u00A0\s]+/g, '').toLowerCase();
+                const ownedKeywords = ['owned', '已入手', '已買', '入手', '已購入', 'yes', 'true', '✓', '✔'];
+                const isOwned = rawStatus === '1' || rawStatus === 'y' || rawStatus === '有' ||
+                    ownedKeywords.some(kw => rawStatus.includes(kw));
+                const status = isOwned ? 'owned' : 'wishlist';
+                const rawImg = String(getField(r, ['圖片網址', 'image']) ?? existing?.image ?? '').trim();
                 const image = rawImg === '[本機上傳圖片]' ? (existing?.image || '') : rawImg;
                 return {
                     id,
-                    brand: String(r['品牌'] ?? r.brand ?? existing?.brand ?? 'Mini GT').trim(),
-                    name: String(r['車款名稱'] ?? r.name ?? existing?.name ?? '未命名車模').trim(),
-                    code: String(r['編號/系列'] ?? r.code ?? existing?.code ?? '').trim(),
-                    color: String(r['顏色/塗裝'] ?? r.color ?? existing?.color ?? '').trim(),
-                    price: Number(r['價錢 (HK$)'] ?? r.price ?? existing?.price ?? 0) || 0,
+                    brand: String(getField(r, ['品牌', 'brand']) ?? existing?.brand ?? 'Mini GT').trim(),
+                    name: String(getField(r, ['車款名稱', 'name']) ?? existing?.name ?? '未命名車模').trim(),
+                    code: String(getField(r, ['編號/系列', 'code']) ?? existing?.code ?? '').trim(),
+                    color: String(getField(r, ['顏色/塗裝', 'color']) ?? existing?.color ?? '').trim(),
+                    price: Number(getField(r, ['價錢 (HK$)', 'price']) ?? existing?.price ?? 0) || 0,
                     status,
-                    notes: String(r['備註'] ?? r.notes ?? existing?.notes ?? '').trim(),
+                    notes: String(getField(r, ['備註', 'notes']) ?? existing?.notes ?? '').trim(),
                     image,
                     createdAt: Number(r.createdAt) || existing?.createdAt || (Date.now() + idx)
                 };
