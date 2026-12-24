@@ -1445,8 +1445,11 @@
             return rows.map((r, idx) => {
                 const id = String(r.ID || r.id || `imp-${Date.now()}-${idx}`).trim();
                 const existing = existingMap.get(id);
-                const rawStatus = String(r['入手狀態'] ?? r.status ?? 'wishlist').trim().toLowerCase();
-                const status = (rawStatus === 'owned' || rawStatus === '已入手' || rawStatus === '1' || rawStatus === 'true') ? 'owned' : 'wishlist';
+                const rawStatus = String(
+                    r['入手狀態'] ?? r['狀態'] ?? r['已入手'] ?? r.status ?? 'wishlist'
+                ).trim().toLowerCase();
+                const ownedKeywords = ['owned', '已入手', '已買', '入手', '已購入', '有', 'yes', 'y', '1', 'true', '✓', '✔'];
+                const status = ownedKeywords.includes(rawStatus) ? 'owned' : 'wishlist';
                 const rawImg = String(r['圖片網址'] ?? r.image ?? existing?.image ?? '').trim();
                 const image = rawImg === '[本機上傳圖片]' ? (existing?.image || '') : rawImg;
                 return {
