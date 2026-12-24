@@ -1494,6 +1494,12 @@
                         const parsed = JSON.parse(e.target.result);
                         if (!Array.isArray(parsed)) throw new Error('JSON 必須為陣列');
                         importedCars = normalizeImportedCars(parsed);
+                    } else if (ext === 'csv' && typeof XLSX !== 'undefined') {
+                        // CSV 強制以 UTF-8 字串方式讀取，避免繁體中文「已入手」變亂碼
+                        const wb = XLSX.read(e.target.result, { type: 'string' });
+                        const ws = wb.Sheets[wb.SheetNames[0]];
+                        const rows = XLSX.utils.sheet_to_json(ws, { defval: '' });
+                        importedCars = normalizeImportedCars(rows);
                     } else if (typeof XLSX !== 'undefined') {
                         const data = new Uint8Array(e.target.result);
                         const wb = XLSX.read(data, { type: 'array' });
@@ -1525,8 +1531,8 @@
                 }
             };
 
-            if (ext === 'json') {
-                reader.readAsText(file);
+            if (ext === 'json' || ext === 'csv') {
+                reader.readAsText(file, 'UTF-8');
             } else {
                 reader.readAsArrayBuffer(file);
             }
