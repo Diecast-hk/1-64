@@ -1533,6 +1533,7 @@
 
             if (mode === 'replace') {
                 cars = importedCars;
+                window.__skipNextDefaultMerge = true;
                 showToast(`已覆蓋取代現有車單（共 ${cars.length} 部車模）！`);
             } else {
                 const mergedMap = new Map(cars.map(c => [c.id, c]));
@@ -1570,6 +1571,11 @@
             try { localStorage.setItem(STORAGE_KEY, JSON.stringify(cars)); } catch (e) {}
             renderBrandFilters();
             renderGallery();
+            // 避免剛執行完「覆蓋式匯入」就被舊 cars_default.json 補返舊車
+            if (window.__skipNextDefaultMerge) {
+                window.__skipNextDefaultMerge = false;
+                return;
+            }
             // 從雲端載入個人紀錄後，自動檢查並補入 cars_default.json 內的新車
             mergeNewCarsFromDefault(true);
         }
