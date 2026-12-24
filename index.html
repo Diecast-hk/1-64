@@ -543,39 +543,31 @@
                     </div>
                 </div>
 
-                <div id="cloudSignedOutView" class="space-y-4">
-                    <p class="text-slate-300 leading-relaxed">
-                        登入後，你嘅<strong>已入手狀態、備註同新增車模</strong>會自動同步到你個人嘅雲端收藏櫃，換手機或電腦開同一個網址就會自動還原！
-                    </p>
-                    <button type="button" onclick="cloudSignInWithGoogle()" class="w-full py-2.5 px-4 rounded-xl font-bold bg-white hover:bg-slate-100 text-slate-900 flex items-center justify-center gap-2 transition">
-                        <i class="fa-brands fa-google text-red-500"></i> 使用 Google 帳號一鍵登入
-                    </button>
-                    <div class="relative flex items-center py-1">
-                        <div class="flex-grow border-t border-slate-700"></div>
-                        <span class="shrink mx-3 text-[10px] text-slate-500">或用 Email 登入 / 註冊</span>
-                        <div class="flex-grow border-t border-slate-700"></div>
-                    </div>
-                    <div class="space-y-2">
-                        <input type="email" id="cloudEmailInput" placeholder="輸入 Email" class="w-full bg-showroom-bg border border-showroom-border rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-indigo-500">
-                        <input type="password" id="cloudPasswordInput" placeholder="輸入密碼（最少 6 位）" class="w-full bg-showroom-bg border border-showroom-border rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-indigo-500">
-                        <div class="flex gap-2">
-                            <button type="button" onclick="cloudSignInEmail()" class="flex-1 py-2 rounded-xl font-bold bg-indigo-600 hover:bg-indigo-500 text-white transition">登入</button>
-                            <button type="button" onclick="cloudRegisterEmail()" class="flex-1 py-2 rounded-xl font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">註冊新帳號</button>
-                        </div>
-                    </div>
-                    <div class="pt-2 border-t border-showroom-border flex items-center justify-between">
-                        <button type="button" onclick="resetToDefaultCatalog()" class="px-3 py-2 rounded-xl text-xs bg-amber-950/70 text-amber-200 border border-amber-700/60 hover:bg-amber-900/70 transition">還原預設清單</button>
-                        <button type="button" onclick="closeCloudAuthModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-800 text-white hover:bg-slate-700 transition">完成</button>
-                    </div>
-                    <div class="pt-2 border-t border-showroom-border flex items-center justify-between gap-2">
-                        <button type="button" onclick="cleanBase64AndDuplicates()" class="flex-1 px-3 py-2 rounded-xl text-xs font-semibold bg-rose-950/70 text-rose-200 border border-rose-700/60 hover:bg-rose-900/70 transition">
-                            <i class="fa-solid fa-broom mr-1"></i> 一鍵清理重複 AR Box / 大圖
-                        </button>
-                    </div>
-                    <p id="cloudConfigNotice" class="hidden text-[11px] text-amber-300/90 bg-amber-950/30 border border-amber-500/30 rounded-xl p-2.5 leading-relaxed">
-                        <i class="fa-solid fa-circle-info mr-1"></i>提示：尚未偵測到雲端設定碼 (<code>firebaseConfig</code>)。
-                    </p>
+    <!-- 匯入模式選擇 Modal (覆蓋 vs 合併) -->
+    <div id="importModeModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4">
+        <div class="absolute inset-0 bg-black/75 backdrop-blur-sm" onclick="closeImportModeModal()"></div>
+        <div class="relative w-full max-w-md bg-showroom-card border border-showroom-border rounded-2xl p-5 shadow-2xl space-y-4">
+            <div class="flex items-start gap-3">
+                <div class="w-10 h-10 rounded-full bg-sky-500/15 text-sky-400 flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-file-import"></i>
                 </div>
+                <div>
+                    <h3 class="font-bold text-white text-base">請選擇匯入模式</h3>
+                    <p id="importModeSummary" class="text-xs text-slate-300 mt-1 leading-relaxed"></p>
+                </div>
+            </div>
+            <div class="grid grid-cols-1 gap-2.5 pt-1">
+                <button type="button" onclick="applyPendingImport('replace')" class="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold bg-red-600 hover:bg-red-500 text-white transition flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-rotate"></i>
+                    <span>覆蓋式匯入（完全取代現有車單，刪走 CSV 冇嘅舊車）</span>
+                </button>
+                <button type="button" onclick="applyPendingImport('merge')" class="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-code-merge"></i>
+                    <span>合併模式（保留舊車，只新增或更新）</span>
+                </button>
+                <button type="button" onclick="closeImportModeModal()" class="w-full py-2 rounded-xl text-xs font-medium text-slate-400 hover:text-white transition">
+                    取消
+                </button>
             </div>
         </div>
     </div>
@@ -1409,15 +1401,17 @@
 
                     if (importedCars.length === 0) throw new Error('找不到有效車模資料');
 
-                    const mergedMap = new Map(cars.map(c => [c.id, c]));
-                    importedCars.forEach(item => mergedMap.set(item.id, item));
-                    cars = Array.from(mergedMap.values());
-
-                    saveToStorage();
-                    activeBrand = '全部';
-                    renderBrandFilters();
-                    renderGallery();
-                    showToast(`已成功匯入並合併 ${importedCars.length} 部車模（總計 ${cars.length} 部）！`);
+                    // 暫存已解析的車模資料，彈出選擇視窗（覆蓋 vs 合併）
+                    window.__pendingImportedCars = importedCars;
+                    const summaryEl = document.getElementById('importModeSummary');
+                    if (summaryEl) {
+                        summaryEl.textContent = `已讀取檔案內共 ${importedCars.length} 部車模（目前網頁有 ${cars.length} 部）。你想用邊種方式匯入？`;
+                    }
+                    const modal = document.getElementById('importModeModal');
+                    if (modal) {
+                        modal.classList.remove('hidden');
+                        modal.classList.add('flex');
+                    }
                 } catch (err) {
                     console.error(err);
                     showToast('匯入失敗：請確認檔案格式正確', 'error');
@@ -1431,6 +1425,39 @@
             } else {
                 reader.readAsArrayBuffer(file);
             }
+        }
+
+        function closeImportModeModal() {
+            window.__pendingImportedCars = null;
+            const modal = document.getElementById('importModeModal');
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+        }
+
+        function applyPendingImport(mode) {
+            const importedCars = window.__pendingImportedCars;
+            if (!Array.isArray(importedCars) || importedCars.length === 0) {
+                closeImportModeModal();
+                return;
+            }
+
+            if (mode === 'replace') {
+                cars = importedCars;
+                showToast(`已覆蓋取代現有車單（共 ${cars.length} 部車模）！`);
+            } else {
+                const mergedMap = new Map(cars.map(c => [c.id, c]));
+                importedCars.forEach(item => mergedMap.set(item.id, item));
+                cars = Array.from(mergedMap.values());
+                showToast(`已成功匯入並合併 ${importedCars.length} 部車模（總計 ${cars.length} 部）！`);
+            }
+
+            saveToStorage();
+            activeBrand = '全部';
+            renderBrandFilters();
+            renderGallery();
+            closeImportModeModal();
         }
 
         function openCloudAuthModal() {
