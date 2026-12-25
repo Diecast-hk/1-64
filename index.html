@@ -238,6 +238,12 @@
                         <button onclick="setStatusFilter('wishlist')" data-status="wishlist" class="status-tab flex-1 sm:flex-none px-3 py-1.5 rounded-lg text-xs font-semibold transition">未買</button>
                     </div>
 
+                    <div class="flex bg-showroom-bg p-1 rounded-xl border border-showroom-border w-full sm:w-auto">
+                        <button onclick="setPhotoFilter('all')" data-photo="all" class="photo-tab flex-1 sm:flex-none px-2.5 py-1.5 rounded-lg text-xs font-semibold transition">全部</button>
+                        <button onclick="setPhotoFilter('with')" data-photo="with" class="photo-tab flex-1 sm:flex-none px-2.5 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">有圖片</button>
+                        <button onclick="setPhotoFilter('without')" data-photo="without" class="photo-tab flex-1 sm:flex-none px-2.5 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">待新增圖片</button>
+                    </div>
+
                     <div class="relative w-full sm:w-auto">
                         <select id="sortSelect" onchange="renderGallery()" class="w-full sm:w-40 appearance-none bg-showroom-bg border border-showroom-border rounded-xl px-3.5 py-2.5 pr-8 text-xs font-medium text-slate-200 focus:border-red-500 outline-none cursor-pointer">
                             <option value="newest">最新新增</option>
@@ -655,6 +661,24 @@
             'Hot Wheels'
         ];
 
+        // 全域狀態變數宣告（修復 ReferenceError 空白畫面）
+        let cars = [];
+        let activeBrand = '全部';
+        let activeStatus = 'all';
+        let activePhotoFilter = 'all';
+        let deleteTargetId = null;
+        let quickUploadTargetId = null;
+        let photoSearchTargetId = null;
+        let currentPhotoSearchQuery = '';
+        let uploadedImageData = '';
+
+        // 內置後備預設清單（當無法讀取外部 cars_default.json 時使用）
+        const SAMPLE_CARS = [
+            { id: 'sample-1', brand: 'Tomytec (TLV)', name: 'Isuzu Erga 日野巴士 (東武/國際興業塗裝)', code: 'LV-N245a', color: '銀灰 / 綠間', price: 580, status: 'wishlist', image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQxUFiuPg25Ft1v4ltaApr4iO3IaA5TUa7IJxkyli-FyA&s=10', notes: '經典日本路線巴士，細節極高。', createdAt: 1730000001000 },
+            { id: 'sample-2', brand: 'Pop Race', name: 'Nissan Skyline GT-R (R32) Pandem', code: 'PR640042', color: '金屬藍 / 寬體', price: 165, status: 'wishlist', image: '', notes: '頭冚可開，引擎室造工唔錯。', createdAt: 1730000002000 },
+            { id: 'sample-3', brand: 'AR Box', name: 'Mazda RX-7 (FD3S) Spirit R', code: 'ARB-012', color: '金屬灰', price: 198, status: 'wishlist', image: '', notes: '頭燈可以手動升降！', createdAt: 1730000003000 }
+        ];
+
         const BRAND_STYLES = {
             'Tomytec (TLV)': { bg: 'from-amber-600/20 to-orange-900/30', badge: 'bg-amber-500/20 text-amber-300 border-amber-500/40', icon: 'text-amber-400/70' },
             'Pop Race':      { bg: 'from-fuchsia-600/20 to-purple-900/30', badge: 'bg-fuchsia-500/20 text-fuchsia-300 border-fuchsia-500/40', icon: 'text-fuchsia-400/70' },
@@ -667,316 +691,32 @@
             'default':       { bg: 'from-slate-600/20 to-slate-900/40', badge: 'bg-slate-700/60 text-slate-200 border-slate-600', icon: 'text-slate-400/70' }
         };
 
-        const SAMPLE_CARS = [
-            // Tomytec (TLV) 經典及 2026 新製品
-            { id: 'sample-1', brand: 'Tomytec (TLV)', name: 'Isuzu Erga 日野巴士 (東武/國際興業塗裝)', code: 'LV-N245a', color: '銀灰 / 綠間', price: 580, status: 'wishlist', image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQxUFiuPg25Ft1v4ltaApr4iO3IaA5TUa7IJxkyli-FyA&s=10', notes: '經典日本路線巴士，細節極高，已放喺展示櫃最上層。', createdAt: 1730000001000 },
-            { id: 'sample-3', brand: 'Tomytec (TLV)', name: 'Nissan Fairlady Z Version NISMO (White) Tsugio Matsuda', code: 'LV-N', color: '白色', price: 245, status: 'wishlist', image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTXFhIvlTFXUrSBw-ES7RzDxuxOYjgi389aRv_9TTF6fA&s', notes: '等緊特價入手。', createdAt: 1730000003000 },
-            { id: 'tlv-2026-01', brand: 'Tomytec (TLV)', name: 'ランボルギーニ ミウラ S (Lamborghini Miura S)', code: 'LV', color: '白 (White)', price: 0, status: 'wishlist', image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQAleSkwNevC2tvDQmIEXavvzwRt94aMjwHk5bYH2FlQQ&s=10', notes: '來源：minicar.tomytec.co.jp/news/ (2026.12.10 發表新製品)。', createdAt: 1730000101000 },
-            { id: 'tlv-2026-02', brand: 'Tomytec (TLV)', name: 'ランボルギーニ ミウラ S (Lamborghini Miura S)', code: 'LV', color: 'ブルーメタリック (金屬藍)', price: 0, status: 'wishlist', image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRe88Lt9ZwwoZSiNcLOd1bR74wktFZWDgMnWn9kokm7fA&s=10', notes: '來源：minicar.tomytec.co.jp/news/ (2026.12.10 發表新製品)。', createdAt: 1730000102000 },
-            { id: 'tlv-2026-04', brand: 'Tomytec (TLV)', name: 'トヨタ ランドクルーザー40 オープントップ 北米仕様', code: 'LV-N382b', color: '青 (Blue)', price: 0, status: 'wishlist', image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcS6Lf-b7E_LbPZ88y1i639iQHE8WzavFMvfiZCsH7814A&s=10', notes: '來源：minicar.tomytec.co.jp/news/ (2026.12.10 發表新製品)。', createdAt: 1730000104000 },
-            { id: 'tlv-2026-05', brand: 'Tomytec (TLV)', name: 'ホンダ S2000 TypeS (2009年式)', code: 'LV-N390b', color: '黄 (Yellow)', price: 0, status: 'wishlist', image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRZv79Ppp8xUyRD5cDxetj7b-pd7voK9V4sbe7vrrTv7Q&s=10', notes: '來源：minicar.tomytec.co.jp/news/ (2026.09.10 發表新製品)。', createdAt: 1730000124000 },
-            { id: 'tlv-2026-06', brand: 'Tomytec (TLV)', name: 'NISSAN GT-R 2025 model 最終生産車', code: 'LV-N350c', color: '午夜紫', price: 0, status: 'wishlist', image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ_ouCxzUDKUJSVsgawIcMlt7Z-c1ptTxuhYcoSmW03hg&s=10', notes: '來源：minicar.tomytec.co.jp/news/ (2026.07.09 發表新製品)。', createdAt: 1730000135000 },
-            { id: 'tlv-2026-07', brand: 'Tomytec (TLV)', name: 'トヨタ ランドクルーザー40 首都高速道路公団 道路パトロールカー', code: 'LV-N397a', color: '黄 / 白', price: 0, status: 'wishlist', image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSUX9I2Z9AHt-UucM6sVk2yQ06jrB3752eeag_9bOS7IQ&s=10', notes: '來源：minicar.tomytec.co.jp/news/ (2026.12.10)。', createdAt: 1730000107000 },
-            { id: 'tlv-2026-08', brand: 'Tomytec (TLV)', name: 'アルファロメオ スパイダー クアドリフォリオ', code: 'LV-N389a', color: '赤 (Red)', price: 0, status: 'wishlist', image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTcEq7klQON-uL7kP641CR20kN4CdLsqUEbB5wGwO2eFg&s=10', notes: '來源：minicar.tomytec.co.jp/news/ (2026.12.10)。', createdAt: 1730000108000 },
-            { id: 'tlv-2026-09', brand: 'Tomytec (TLV)', name: 'トヨタ マークII 2.5グランデG 90年式', code: 'LV-N179e', color: '白 / 銀', price: 0, status: 'wishlist', image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcS8_jW-7SIvLJ2cVpC1CCt-iSjdlfreWF1iLn5PobK3bQ&s=10', notes: '來源：minicar.tomytec.co.jp/news/ (2026.12.10)。', createdAt: 1730000109000 },
-            { id: 'tlv-2026-10', brand: 'Tomytec (TLV)', name: 'トヨタ マークII 2.5GTツインターボ 90年式', code: 'LV-N178c', color: '白 (White)', price: 0, status: 'wishlist', image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRZqq9KSw--w68PKWI0mkNQ7zBiGLaQTQct_lZdLNB0sw&s=10', notes: '來源：minicar.tomytec.co.jp/news/ (2026.12.10)。', createdAt: 1730000110000 },
-            { id: 'tlv-2026-11', brand: 'Tomytec (TLV)', name: '日産 フェアレディZ Version NISMO 2007年式', code: 'LV-N395a', color: '銀 (Silver)', price: 0, status: 'wishlist', image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTisinwPpAhQZ2GjrH_0OzXm-tD4xzG-J1K-xIniEyX9Q&s=10', notes: '來源：minicar.tomytec.co.jp/news/ (2026.12.10)。', createdAt: 1730000111000 },
-            { id: 'tlv-2026-12', brand: 'Tomytec (TLV)', name: 'ジャガー Eタイプ 4.2 ロードスター', code: 'LV-E42R', color: '白 (White)', price: 0, status: 'wishlist', image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQFqJ9nFN04Z19nisLUFVJgTXgD3v47X6foDoIWIW1W3A&s=10', notes: '來源：minicar.tomytec.co.jp/news/ (2026.11.12)。', createdAt: 1730000112000 },
-            { id: 'tlv-2026-13', brand: 'Tomytec (TLV)', name: 'ジャガー Eタイプ 4.2 クーペ', code: 'LV-E42C', color: '赤 (Red)', price: 0, status: 'wishlist', image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRtnWqq7fvhn9v488mKdSl94WqFhnrbjOGCrcOorQ4_AQ&s=10', notes: '來源：minicar.tomytec.co.jp/news/ (2026.11.12)。', createdAt: 1730000113000 },
-            { id: 'tlv-2026-14', brand: 'Tomytec (TLV)', name: 'マツダ RX-7 スピリットR タイプA 2002年式', code: 'LV-N267g', color: '青 (Blue)', price: 0, status: 'wishlist', image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQgHWeB94xxhiU39ul9xOPxonqt5gHsx2y74irqpgdegg&s=10', notes: '來源：minicar.tomytec.co.jp/news/ (2026.11.12)。', createdAt: 1730000114000 },
-            { id: 'tlv-2026-15', brand: 'Tomytec (TLV)', name: 'マツダ RX-7 スピリットR タイプA 2002年式', code: 'LV-N267f', color: '赤 (Red)', price: 0, status: 'wishlist', image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRsdv-wqv-EFulML8RNoOrV_RHfzwXQhdQIH8Bd05tnNA&s=10', notes: '來源：minicar.tomytec.co.jp/news/ (2026.11.12)。', createdAt: 1730000115000 },
-            { id: 'tlv-2026-16', brand: 'Tomytec (TLV)', name: 'トヨタ セルシオ C仕様 97年式', code: 'LV-N356f', color: '薄紫 / グレー', price: 0, status: 'wishlist', image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSPhvrizp1jrMgiUrtQz6etKrEhQTm8kJhEn4XdbCim6w&s=10', notes: '來源：minicar.tomytec.co.jp/news/ (2026.11.12)。', createdAt: 1730000116000 },
-            { id: 'tlv-2026-17', brand: 'Tomytec (TLV)', name: 'トヨタ セルシオ C仕様 97年式', code: 'LV-N356e', color: '紺 / グレー', price: 0, status: 'wishlist', image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTA1gt6hJoqIYuBm5lvf2RKlEkpArhmt4E4g251VYwNew&s=10', notes: '來源：minicar.tomytec.co.jp/news/ (2026.11.12)。', createdAt: 1730000117000 },
-            { id: 'tlv-2026-18', brand: 'Tomytec (TLV)', name: 'マツダ ルーチェ ハードトップ GSII 72年式', code: 'LV-N392b', color: '茶 (Brown)', price: 0, status: 'wishlist', image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTVph07rZDSj_7JtAjz023mpe7xGM6D2Vd2CDdZYA1C8Q&s=10', notes: '來源：minicar.tomytec.co.jp/news/ (2026.11.12)。', createdAt: 1730000118000 },
-            { id: 'tlv-2026-19', brand: 'Tomytec (TLV)', name: 'マツダ ルーチェ ハードトップ GSII 72年式', code: 'LV-N392a', color: '緑 (Green)', price: 0, status: 'wishlist', image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSNic7tlpslJtcI5FYrLxPyJf-U0dihtKtwBmmV8fr07g&s=10', notes: '來源：minicar.tomytec.co.jp/news/ (2026.11.12)。', createdAt: 1730000119000 },
-            { id: 'tlv-2026-20', brand: 'Tomytec (TLV)', name: '日産 PAO キャンバストップ 1989年式', code: 'LV-N394b', color: 'オリーブグレー', price: 0, status: 'wishlist', image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSSey6ewXc7is0YZS3K0ExYgORhOerCXIURYJ6USzfTSw&s=10', notes: '來源：minicar.tomytec.co.jp/news/ (2026.10.08)。', createdAt: 1730000120000 },
-            { id: 'tlv-2026-21', brand: 'Tomytec (TLV)', name: '日産 PAO キャンバストップ 1989年式', code: 'LV-N394a', color: 'アイボリー', price: 0, status: 'wishlist', image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQmc0C72Ts6Bls0xHgVFrcxermTcoJ8TIltNrSax5HpwA&s=10', notes: '來源：minicar.tomytec.co.jp/news/ (2026.10.08)。', createdAt: 1730000121000 },
-            { id: 'tlv-2026-22', brand: 'Tomytec (TLV)', name: 'ランボルギーニ カウンタック LP500R', code: 'LV-LP500R', color: '黒 (Black)', price: 0, status: 'wishlist', image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRbZnBBJJ_1ak3FA4g-7wU3vq2EX6H44QARKmm_KEsLJg&s=10', notes: '來源：minicar.tomytec.co.jp/news/ (2026.10.08)。', createdAt: 1730000122000 },
-            { id: 'tlv-2026-23', brand: 'Tomytec (TLV)', name: 'ランボルギーニ カウンタック LP500S', code: 'LV-LP500S', color: '赤 (Red)', price: 0, status: 'wishlist', image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSBONsc8iJQb-ircvDeUHZWYH47wVPEoMv1hxVpakzKjg&s=10', notes: '來源：minicar.tomytec.co.jp/news/ (2026.10.08)。', createdAt: 1730000123000 },
-            { id: 'tlv-2026-24', brand: 'Tomytec (TLV)', name: 'ホンダ S2000 TypeS 2009年式', code: 'LV-N390a', color: '青 (Blue)', price: 0, status: 'wishlist', image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSaNY4KdXEwqmziddQ0RMoZ2TU3YaNwjM17AJRddmYZ5A&s=10', notes: '來源：minicar.tomytec.co.jp/news/ (2026.09.10)。', createdAt: 1730000125000 },
-            { id: 'tlv-2026-25', brand: 'Tomytec (TLV)', name: 'スバル インプレッサ WRX STi spec C 2003年式', code: 'LV-N337b', color: '青 (Blue)', price: 0, status: 'wishlist', image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQL_PEKiyVEYTWaUG3TKu6SJO568LEZAN5y0MPvr2bNVg&s=10', notes: '來源：minicar.tomytec.co.jp/news/ (2026.09.10)。', createdAt: 1730000126000 },
-            { id: 'tlv-2026-26', brand: 'Tomytec (TLV)', name: 'スバル インプレッサ WRX STi 2003年式', code: 'LV-N336c', color: '黒 (Black)', price: 0, status: 'wishlist', image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSUdyNSGgPKPcWMybWCh-9WJzpWJHqDIqKwzpoORXWkdg&s=10', notes: '來源：minicar.tomytec.co.jp/news/ (2026.09.10)。', createdAt: 1730000127000 },
-            { id: 'tlv-2026-27', brand: 'Tomytec (TLV)', name: 'Lexus LFA Nürburgring Package', code: 'LV-N361b', color: 'Matte Black', price: 0, status: 'wishlist', image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTX0JnnpNAnWdU1HsMmiS5UQKmEGllnVQEJpqc7ueOaCw&s=10', notes: '來源：minicar.tomytec.co.jp/news/ (2026.08.06)。', createdAt: 1730000128000 },
-            { id: 'tlv-2026-28', brand: 'Tomytec (TLV)', name: 'Lexus LFA', code: 'LV-N360b', color: '黄 (Yellow)', price: 0, status: 'wishlist', image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTzukKzAfsvXq6miYLEHcOooRqZnMP469iQKLrjtTgvEw&s=10', notes: '來源：minicar.tomytec.co.jp/news/ (2026.08.06)。', createdAt: 1730000129000 },
-            { id: 'tlv-2026-29', brand: 'Tomytec (TLV)', name: 'フェラーリ テスタロッサ 前期型', code: 'LV-N', color: '白 (White)', price: 0, status: 'wishlist', image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTlNpKdeBuFQtYqFRXPRNm8yeDhkEFq6wARDLk-0iMkxw&s=10', notes: '來源：minicar.tomytec.co.jp/news/ (2026.06.11)。', createdAt: 1730000130000 },
-            { id: 'tlv-2026-30', brand: 'Tomytec (TLV)', name: 'フェラーリ テスタロッサ 前期型', code: 'LV-N', color: '紺 (Navy)', price: 0, status: 'wishlist', image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTZc7JpPFsion3w9ridPUhCFNl8QkRoY8s1e9DDOJlraA&s=10', notes: '來源：minicar.tomytec.co.jp/news/ (2026.06.11)。', createdAt: 1730000131000 },
-            { id: 'tlv-extra-02', brand: 'Tomytec (TLV)', name: 'Toyota Corolla Levin 2-door GT-APEX', code: 'LV-N284a', color: '白 / 黑熊貓配色', price: 260, status: 'wishlist', image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSTPOy3UrQ6tiqEusynjkb3Le1A_hCTUiWr5v15EsVCqw&s=10', notes: '頭文字D 必備經典熊貓色。', createdAt: 1730000862000 },
-            { id: 'tlv-extra-03', brand: 'Tomytec (TLV)', name: 'Honda NSX TypeS-Zero 97年式（橙）', code: 'LV-N228a', color: '橙', price: 255, status: 'wishlist', image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRpuYe0kDWt_o0BkSyzMFE9v5RTrZE_xNrQw8YYsQSMpg&s=10', notes: '經典東瀛法拉利後期版。', createdAt: 1730000863000 },
-            { id: 'tlv-extra-04', brand: 'Tomytec (TLV)', name: 'Subaru Impreza WRX STi Blue 2003', code: 'LV-N336a', color: 'WRC 藍色 / 金鈴', price: 280, status: 'wishlist', image: 'https://cdn11.bigcommerce.com/s-bo5kvbk80m/images/stencil/1280x1280/products/4210/21145/T61021_Resize_3__39207.1745428640.jpg?c=1', notes: '拉力賽傳奇寬體雙門 Impreza。', createdAt: 1730000864000 },
-            // Pop Race 經典及 28 款 Excel 資料
-            { id: 'sample-4', brand: 'Pop Race', name: 'Nissan Skyline GT-R (R32) Pandem', code: 'PR640042', color: '金屬藍 / 寬體', price: 165, status: 'wishlist', image: '', notes: '頭冚可開，引擎室造工唔錯。', createdAt: 1730000004000 },
-            { id: 'sample-5', brand: 'Pop Race', name: 'Toyota GR Supra (A90) HKS 塗裝', code: 'PR640065', color: 'HKS 黑紫綠拉花', price: 185, status: 'wishlist', image: '', notes: '香港限量版。', createdAt: 1730000005000 },
-            { id: 'sample-6', brand: 'Pop Race', name: 'Honda Civic Type R (FL5)', code: 'PR640088', color: '冠軍白 (Championship White)', price: 155, status: 'wishlist', image: '', notes: '線條好準，尾翼唔會歪。', createdAt: 1730000006000 },
-            { id: 'pr-p4-03', brand: 'Pop Race', name: 'PANDEM SILVIA S13 MOONTECH BLUE', code: 'PR64-P403', color: 'MOONTECH BLUE', price: 183, status: 'wishlist', image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQXdSU1R5TUwKvH7Ra0kwhjTzDhXw2XmJywxaMpt3Mu3A&s=10', notes: '來源：poprace.jp page=4 ¥3,520', createdAt: 1730000703000 },
-            { id: 'pr-sheet-01', brand: 'Pop Race', name: 'PANDEM CIVIC EG6 DARK CHROME', code: '', color: 'Dark Chrome', price: 0, status: 'wishlist', image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQrlOG0Ra2lSrKu_1p79sAL5tW3GvFf5G_2MAKlfGcIXw&s=10', notes: '由 Excel 匯入', createdAt: 1735001001000 },
-            { id: 'pr-sheet-02', brand: 'Pop Race', name: 'SINGER TARGA BRONZE CHROME', code: '', color: 'Bronze Chrome', price: 0, status: 'wishlist', image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSww3Oon07k6gIy_aw9633IK0-pfGuIzZ9xOKtnoPi8aA&s=10', notes: '由 Excel 匯入', createdAt: 1735001002000 },
-            { id: 'pr-sheet-03', brand: 'Pop Race', name: 'PANDEM S2000 METALLIC BLUE', code: '', color: 'Metallic Blue', price: 0, status: 'wishlist', image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQQrpXoc9zirEm6j2MaAcahlAxyELjNDRln0QJXtZmXzQ&s=10', notes: '由 Excel 匯入', createdAt: 1735001003000 },
-            { id: 'pr-sheet-04', brand: 'Pop Race', name: 'PANDEM GR YARIS DARK CHROME', code: '', color: 'Dark Chrome', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001004000 },
-            { id: 'pr-sheet-05', brand: 'Pop Race', name: 'KPGC110 KENMERI - WHITE', code: '', color: 'White', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001005000 },
-            { id: 'pr-sheet-06', brand: 'Pop Race', name: 'GOLF GTI MK2 DARK CHROME', code: '', color: 'Dark Chrome', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001006000 },
-            { id: 'pr-sheet-07', brand: 'Pop Race', name: 'LB-Super Silhouette 15 White Pink', code: '', color: 'White / Pink', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001007000 },
-            { id: 'pr-sheet-08', brand: 'Pop Race', name: 'Pandem Pocket Bunny 34 White', code: '', color: 'White', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001008000 },
-            { id: 'pr-sheet-09', brand: 'Pop Race', name: 'LB-ER34 Super Silhouette White Yellow', code: '', color: 'White / Yellow', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001009000 },
-            { id: 'pr-sheet-10', brand: 'Pop Race', name: 'Mercedes-AMG GT3 EVO UNO Racing NO.71 China GT Race 1', code: '', color: 'UNO Racing #71', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001010000 },
-            { id: 'pr-sheet-11', brand: 'Pop Race', name: 'POP Race x TS Exclusives 1:64 合金模型車 - RWB 930 STELLA ARTOIS GOLD CHROME (吸塑包裝)', code: '', color: 'Gold Chrome', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001011000 },
-            { id: 'pr-sheet-12', brand: 'Pop Race', name: '[新車模] Honda Integra (DC5) Type-R Championship White', code: '', color: 'Championship White', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001012000 },
-            { id: 'pr-sheet-13', brand: 'Pop Race', name: '[新車模] Honda Integra (DC2) Type-R Championship White', code: '', color: 'Championship White', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001013000 },
-            { id: 'pr-sheet-14', brand: 'Pop Race', name: 'POP Race x 拓意 1:64 合金模型車 - LB-Super Silhouette 15 Gold APAxpo 2026 Exclusive', code: '', color: 'Gold (APAxpo 2026)', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001014000 },
-            { id: 'pr-sheet-15', brand: 'Pop Race', name: 'POP Race x 拓意 1:64 合金模型車 - LB-Super Silhouette RX7 (FD3S) APAxpo 2026 Exclusive', code: '', color: 'APAxpo 2026 Exclusive', price: 0, status: 'wishlist', image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQoQ4xfIoel-OxfK6oeqSZCsKLHlFzK_MvzlOIxUrChrw&s=10', notes: '由 Excel 匯入', createdAt: 1735001015000 },
-            { id: 'pr-sheet-16', brand: 'Pop Race', name: 'RX7 7-ELEVEN Amazing Toy Show Hong Kong 2026 Event Edition', code: '', color: '7-ELEVEN (ATSHK 2026)', price: 0, status: 'wishlist', image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRLuNX4b4PSBrJupgC4nvjnXflI4bazVK3mNrOEODwhjw&s=10', notes: '由 Excel 匯入', createdAt: 1735001016000 },
-            { id: 'pr-sheet-17', brand: 'Pop Race', name: 'AMG GT3 EVO 7-ELEVEN Amazing Toy Show Hong Kong 2026 Event Edition', code: '', color: '7-ELEVEN (ATSHK 2026)', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001017000 },
-            { id: 'pr-sheet-18', brand: 'Pop Race', name: 'MAZDA 787B JSPC 1991', code: '', color: 'JSPC 1991', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001018000 },
-            { id: 'pr-sheet-19', brand: 'Pop Race', name: 'Mercedes-AMG GT3 EVO Uno Racing China GT Race 2 Chrome #98 Momo Apaxpo 2026 Exclusive', code: '', color: 'Chrome #98 Momo', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001019000 },
-            { id: 'pr-sheet-20', brand: 'Pop Race', name: 'Mercedes-AMG GT3 EVO Uno Racing China GT Race 2 Chrome #71 Mumu Apaxpo 2026 Exclusive', code: '', color: 'Chrome #71 Mumu', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001020000 },
-            { id: 'pr-sheet-21', brand: 'Pop Race', name: 'Mazda RX7 FD3S Re-Amemiya VNDX 2026 Exclusive', code: '', color: 'VNDX 2026 Exclusive', price: 0, status: 'owned', image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcT4UyQU-nohiv9dUAMzM8sHrZWR0KMKExwkVIqXYh4m-w&s', notes: '由 Excel 匯入', createdAt: 1735001021000 },
-            { id: 'pr-sheet-22', brand: 'Pop Race', name: 'Shelby Mustang GT500 VNDX 2026 Exclusive', code: '', color: 'VNDX 2026 Exclusive', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001022000 },
-            { id: 'pr-sheet-23', brand: 'Pop Race', name: 'LB-SUPER SILHOUETTE Set (Pop Race x Liberty Walk Hong Kong Exclusive)', code: '', color: 'Hong Kong Exclusive Set', price: 0, status: 'wishlist', image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQoQ4xfIoel-OxfK6oeqSZCsKLHlFzK_MvzlOIxUrChrw&s=10', notes: '由 Excel 匯入', createdAt: 1735001023000 },
-            { id: 'pr-sheet-24', brand: 'Pop Race', name: 'POP Race 1:64 Enigma限定 合金模型車 - MAZDA RX7 (FC3S) RE-AMEMIYA PINK (吸塑包裝)(Chase特別版)', code: '', color: 'Pink (Chase 特別版)', price: 0, status: 'wishlist', image: 'https://www.hobbydigi.com/media/catalog/product/cache/image/700x700/e9c3970ab036de70892d86c6d221abfe/p/o/pop_race_1_64_enigma_exclusive_diecast_model_car_-_mazda_rx7_fc3s_re-amemiya_pink_blister_packaging_chase_limited_edition__250721075624.jpg', notes: '由 Excel 匯入', createdAt: 1735001024000 },
-            { id: 'pr-sheet-25', brand: 'Pop Race', name: 'POP Race 1:64 Enigma限定 合金模型車 - MAZDA RX7 (FC3S) RE-AMEMIYA PINK (吸塑包裝)', code: '', color: 'Pink', price: 0, status: 'wishlist', image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSErlaMoHWfGCYdcjVqGqRCX4_aJYp5TZOwjYHyMQuEGw&s', notes: '由 Excel 匯入', createdAt: 1735001025000 },
-            { id: 'pr-sheet-26', brand: 'Pop Race', name: 'ASTON MARTIN VANTAGE GT3 BATHURST 12H 2020', code: '', color: 'Bathurst 12H 2020', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001026000 },
-            { id: 'pr-sheet-27', brand: 'Pop Race', name: '[新車模] RWB AE86 GOLD', code: '', color: 'Gold', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001027000 },
-            { id: 'pr-sheet-28', brand: 'Pop Race', name: '[新車模] PANDEM 280ZX RED', code: '', color: 'Red', price: 0, status: 'wishlist', image: '', notes: '由 Excel 匯入', createdAt: 1735001028000 },
-            // Inno64 2026 年官方發表及香港預訂新製品 (17 款) + 經典款
-            { id: 'sample-11', brand: 'Inno64', name: 'Honda Civic (EF9) No Good Racing', code: 'IN64-EF9-NGR', color: '紅白黑街車塗裝', price: 175, status: 'wishlist', image: '', notes: '大阪環狀線必儲款。', createdAt: 1730000011000 },
-            { id: 'inno-2026-01', brand: 'Inno64', name: 'LB Silhouette WORKS GT 35GT-RR (With Chase Car)', code: 'IN64-R35LB-FF', color: '特別塗裝 / 連隱藏版機會', price: 195, status: 'wishlist', image: '', notes: '2026年 INNO64 新製品（來源：Tiny HK 預訂）。', createdAt: 1730000901000 },
-            { id: 'inno-2026-02', brand: 'Inno64', name: 'PANDEM ROCKET BUNNY "POCKET BUNNY R34" Blue', code: 'IN64-R34PB-BLUE', color: 'Blue (藍)', price: 179, status: 'wishlist', image: '', notes: '2026年 INNO64 新製品（來源：Tiny HK 預訂）。', createdAt: 1730000902000 },
-            { id: 'inno-2026-03', brand: 'Inno64', name: 'LIBERTY WALK KAIDO WORKS R32 (With Chase Car)', code: 'IN64-LBWK-R32-02', color: 'Kaido Works 塗裝', price: 195, status: 'wishlist', image: '', notes: '2026年 INNO64 新製品（來源：Tiny HK 預訂）。', createdAt: 1730000903000 },
-            { id: 'inno-2026-04', brand: 'Inno64', name: 'LB Silhouette WORKS GT 35GT-RR (Amazing Toy Show HK 2026)', code: 'IN64-R35LB-ATSHK26', color: 'ATSHK 2026 會場限定', price: 190, status: 'wishlist', image: '', notes: '2026年香港玩具展會場限定版。', createdAt: 1730000904000 },
-            { id: 'inno-2026-05', brand: 'Inno64', name: 'Pandem Rocket Bunny "Pocket Bunny R34" (TAS MY 2026)', code: 'IN64-R34PBTASMY26', color: 'TAS MY 2026 特別版', price: 259, status: 'wishlist', image: '', notes: '2026年馬來西亞 TAS 限定版。', createdAt: 1730000905000 },
-            { id: 'inno-2026-06', brand: 'Inno64', name: 'LIBERTY WALK COUNTACH (With Chase Car)', code: 'IN64-LBCOUNTACH-01', color: 'LBWK 寬體', price: 195, status: 'wishlist', image: '', notes: '2026年 INNO64 新製品（來源：Tiny HK）。', createdAt: 1730000906000 },
-            { id: 'inno-2026-07', brand: 'Inno64', name: 'LB-Silhouette WORKS Miura GT (With Chase Car)', code: 'IN64-LBMIURA-01', color: 'LBWK Miura GT', price: 195, status: 'wishlist', image: '', notes: '2026年 INNO64 新製品（來源：Tiny HK）。', createdAt: 1730000907000 },
-            { id: 'inno-2026-08', brand: 'Inno64', name: 'PANDEM 997 "PINK PIG"', code: 'IN64-997P-PPIG', color: 'Pink Pig (粉紅豬塗裝)', price: 180, status: 'wishlist', image: '', notes: '2026年 INNO64 新製品（來源：Tiny HK）。', createdAt: 1730000908000 },
-            { id: 'inno-2026-09', brand: 'Inno64', name: 'MAZDA 787B Winner At 24 Hours Le Mans 1991', code: 'IN64-787B-LM91W', color: 'Le Mans 1991 冠軍版', price: 257, status: 'wishlist', image: '', notes: '2026年 INNO64 新製品（來源：Tiny HK）。', createdAt: 1730000909000 },
-            { id: 'inno-2026-10', brand: 'Inno64', name: 'MAZDA 787B No.18 59th 24 Hours Le Mans 1991', code: 'IN64-787B-18LM91', color: 'No.18 利曼賽車', price: 210, status: 'wishlist', image: '', notes: '2026年 INNO64 預訂新製品（來源：rcMart HK）。', createdAt: 1730000910000 },
-            { id: 'inno-2026-11', brand: 'Inno64', name: 'DARWIN PRO Supra A90 Gloss Black', code: 'IN64-A90DP-GBLACK', color: 'Gloss Black (亮黑)', price: 180, status: 'wishlist', image: '', notes: '2026年 INNO64 新製品（來源：Tiny HK）。', createdAt: 1730000911000 },
-            { id: 'inno-2026-12', brand: 'Inno64', name: 'Mazda MX-5 (ND) Miata "PANDEM ROCKET BUNNY" V1.0', code: 'IN64-MX5P-ND-01', color: 'Pandem 寬體', price: 180, status: 'wishlist', image: '', notes: '2026年 INNO64 新製品（來源：Tiny HK）。', createdAt: 1730000912000 },
-            { id: 'inno-2026-13', brand: 'Inno64', name: 'RWB 997 Orange Burning Flame', code: 'IN64-RWB997-OBF', color: 'Orange Burning Flame', price: 188, status: 'wishlist', image: '', notes: '2026年 INNO64 新製品（來源：Tiny HK）。', createdAt: 1730000913000 },
-            { id: 'inno-2026-14', brand: 'Inno64', name: 'DARWIN PRO AMG GT', code: 'IN64-AMGGT-DP01', color: 'Darwin Pro 寬體', price: 179, status: 'wishlist', image: '', notes: '2026年 INNO64 新製品（來源：Tiny HK）。', createdAt: 1730000914000 },
-            { id: 'inno-2026-15', brand: 'Inno64', name: 'MAZDA AZ-1 LIBERTY WALK LB40 "PILOT"', code: 'IN64-LBWK-AZ1-01', color: 'Pilot 塗裝', price: 195, status: 'wishlist', image: '', notes: '2026年 INNO64 新製品（來源：Tiny HK）。', createdAt: 1730000915000 },
-            { id: 'inno-2026-16', brand: 'Inno64', name: 'PANDEM ROCKET BUNNY E30 - Year of The Horse 2026 (With Gold Chase)', code: 'IN64-E30P-CNY26', color: '2026 馬年限定 (限量8888台)', price: 195, status: 'wishlist', image: '', notes: '2026年農曆新年限定版，有機會抽中金色 Chase Car。', createdAt: 1730000916000 },
-            { id: 'inno-2026-17', brand: 'Inno64', name: 'RWB 964 "INNO x BLACK CROW"', code: 'IN64-BC-RWB964-01', color: 'Black Crow 聯名', price: 180, status: 'wishlist', image: '', notes: '2026年 INNO64 聯名預訂款（預計2027年1月出貨）。', createdAt: 1730000917000 },
-            // 其他品牌經典款
-            { id: 'sample-7', brand: 'AR Box', name: 'Mazda RX-7 (FD3S) Spirit R', code: 'ARB-012', color: '金屬灰', price: 198, status: 'wishlist', image: '', notes: '頭燈可以手動升降！', createdAt: 1730000007000 },
-            { id: 'sample-10', brand: 'Mini GT', name: 'Nissan GT-R Nismo GT3 (KCMG)', code: 'MGT00412', color: '藍銀賽車塗裝', price: 120, status: 'wishlist', image: '', notes: '性價比超高。', createdAt: 1730000010000 },
-            { id: 'sample-12', brand: 'Tarmac Works', name: 'Mercedes-AMG GT3 香港賽車節版', code: 'TW-AMG-HK', color: '啞黑 / 金色', price: 190, status: 'wishlist', image: '', notes: '連亞加力展示盒。', createdAt: 1730000012000 }
-        ];
+        // 品牌專屬 Logo 小圖示（使用 SVG Data URI，確保永不 404 及載入迅速）
+        const makeBrandLogoSvg = (text, bg1, bg2, fg = '#ffffff') =>
+            `data:image/svg+xml,${encodeURIComponent(
+                `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36">` +
+                `<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${bg1}"/><stop offset="100%" stop-color="${bg2}"/></linearGradient></defs>` +
+                `<rect width="36" height="36" rx="10" fill="url(#g)"/>` +
+                `<text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-weight="900" font-size="${text.length > 2 ? 11 : 14}" fill="${fg}">${text}</text>` +
+                `</svg>`
+            )}`;
 
-        // 新增：AR Model (ARbox / BBR) 官網 1:64 完整清單（共 183 款）
-        const ARMODEL_RAW_LIST = [
-            "ARbox|保时捷 911 Cup 2026年 亚洲保时捷ARbox卡雷拉杯 新加坡站 610 Racing 车队 #610 1/64",
-            "ARbox|保时捷 911 GT3 R 2026年 GT世界挑战赛亚洲杯 富士站 #911 ATS限量双车套装 1/64",
-            "ARbox|RWB 993 Mastermind 定制版套装 1/64",
-            "ARbox|宝马 Isetta 德国警车版本 绿色 1/64",
-            "BBR|法拉利 F80 法拉利红 碳纤维车轮 1/64",
-            "ARbox|宝马 Isetta 万圣节版 1/64",
-            "BBR|法拉利 F80 法拉利红 银色车轮 1/64",
-            "ARbox|Porsche 911 GT2 RS (991.2) - GT Silver 1/64",
-            "ARbox|RWB 930 Apple 1/64",
-            "ARbox|保时捷901 爱尔兰绿 1/64",
-            "ARbox|保时捷901 No.57 信号红 1/64",
-            "ARbox|宝马3系（E90）矿石白色 1/64",
-            "ARbox|宝马3系（E46）红色 1/64",
-            "ARbox|宝马3系（E46）绿色 1/64",
-            "ARbox|保时捷 Panamera Turbo Sport Turismo (G2) 泰蒂斯蓝 1/64",
-            "ARbox|保时捷 911 Cup 亚洲保时捷 ARbox 卡雷拉杯 2026 Hero Car 礼盒限量版 1/64",
-            "ARbox|仰望U9X 赤霞丹朱 1/64",
-            "ARbox|仰望U9 古德伍德纪念版 1/64",
-            "ARbox|保时捷 911 GT3 R 2026年澳门格兰披治大赛车 #911 发布款 1/64",
-            "ARbox|保时捷 911 GT3 R 2026年 GT世界挑战赛亚洲杯 曼达利卡站 #911 测试款 1/64",
-            "ARbox|宝马 M4 GT3 EVO 2026年 FIA WEC 比利时斯帕站 WRT车队 #32 1/64",
-            "ARbox|梅赛德斯-迈巴赫 S 680 EDITION BEYOND 60 1/64",
-            "ARbox|路虎110骆驼杯1985年婆罗洲支援车 脏版 1/64",
-            "ARbox|BMW M3 GTR（极品飞车：集结版）1/64",
-            "ARbox|丰田世极 2023款 鱗鳳 単彩 黑色 （右舵） 1/64",
-            "ARbox|丰田世极 2023款 白鶴 白色 x 银色 （右舵） 1/64",
-            "ARbox|丰田世极 2023款 鱗鳳 黑色 x 银色 （左舵） 1/64",
-            "ARbox|红旗CA7601检阅车 - 抗战胜利八十周年纪念版 1/64 （普通礼盒包装）",
-            "ARbox|梅赛德斯-奔驰 G 550 4X4² 2017款 灰色迷彩 1/64",
-            "ARbox|保时捷 911 GT3 R 2025年铃鹿1000公里挑战赛 #7 1/64",
-            "ARbox|保时捷 911 GT3 R 2025年澳门格兰披治大赛车 #992 1/64",
-            "ARbox|丰田 GR86 2024年澳门路车挑战赛“LUNI”特别款 1/64",
-            "ARbox|梅赛德斯-AMG S 63 E Performance 2023款 曜岩黑 1/64",
-            "ARbox|梅赛德斯-AMG S 63 E Performance 2023款 时空银 1/64",
-            "ARbox|红旗国礼 丹砂黑 1/64",
-            "ARbox|梅赛德斯-AMG S 63 E Performance 2023款 亮贝母白 1/64",
-            "ARbox|宝马 Isetta 配滑雪板及拖车套装 橙色 1/64",
-            "ARbox|宝马 lsetta Bubble Window 红色 1/64",
-            "ARbox|宝马 lsetta Bubble Window 双黄色 1/64",
-            "ARbox|宝马 600 红色 1/64",
-            "ARbox|梅赛德斯-AMG S 63 E Performance 2023款 绿砾石银 1/64",
-            "ARbox|梅赛德斯-迈巴赫 S 680 V12版 2025款 橄榄绿/曜石黑 1/64",
-            "ARbox|路虎90骆驼杯1985年婆罗洲赛车 1/64",
-            "ARbox|路虎110骆驼杯1985年婆罗洲支援车 1/64",
-            "ARbox|宝马 750iL（E38）黑色 1/64",
-            "ARbox|宝马 750iL（E38）白色 1/64",
-            "ARbox|宝马 750iL（E38）银色 1/64",
-            "ARbox|宝马 M3（E30）黑色 1/64（自销款）",
-            "ARbox|宝马 M3（E30）白色 1/64",
-            "ARbox|宝马 M3（E30）灰色 1/64",
-            "ARbox|RWB 930 Stella Artois 1/64",
-            "ARbox|RWB 993 Army Girl 1/64",
-            "ARbox|路虎90骆驼杯1985年婆罗洲赛车 2026HEC 特别版 1/64",
-            "ARbox|梅赛德斯-AMG G 63 2020年 Cigarette Edition 黑色 1/64",
-            "ARbox|梅赛德斯-迈巴赫 S 680 Almost Real 10周年纪念版 1/64",
-            "ARbox|梅赛德斯-迈巴赫 S 680 Almost Real 10周年纪念礼盒版 1/64",
-            "ARbox|保时捷911 （F-Model）珐琅蓝 1/64",
-            "ARbox|保时捷911 Carrera（992.1）GT银 1/64",
-            "BBR|法拉利 F80 Rosso Supercar 1/64",
-            "ARbox|路虎卫士90 第200万台纪念版 2015款 银色 1/64",
-            "ARbox|路虎卫士90 传承版 2015款 绿色 1/64",
-            "ARbox|路虎卫士110 探险版 2015款 1/64",
-            "ARbox|路虎卫士110 传承版 2015款 绿色 1/64",
-            "ARbox|梅赛德斯-AMG S 63 E Performance 2023款 曜岩黑 1/64（自销款）",
-            "ARbox|路虎卫士90 探险版 2015款 1/64",
-            "ARbox|雷克萨斯 LC500 2018款 红色 1/64",
-            "ARbox|雷克萨斯 LC500 2018款 蓝色 1/64",
-            "ARbox|保时捷 911 GT3 R 2026年 GT世界挑战赛亚洲杯 雪邦站 #911 发布款 1/64",
-            "ARbox|雷克萨斯 LC500 2018款 黑色 1/64",
-            "ARbox|雷克萨斯 LC500 2018款 黄色 1/64",
-            "ARbox|雷克萨斯 LC500 2018款 白色 1/64",
-            "ARbox|雷克萨斯 LC500 2018款 银色 1/64",
-            "ARbox|雷克萨斯 LC500 2018款 绿色 1/64",
-            "ARbox|雷克萨斯 LC500 2018款 幻彩白 1/64",
-            "ARbox|路虎110骆驼杯1991年坦桑尼亚布隆迪工作车 1/64",
-            "ARbox|路虎卫士110骆驼杯1993年沙巴-马来西亚支援车 1/64",
-            "ARbox|保时捷 911 GT3 R 2026年 GT世界挑战赛亚洲杯 曼达利卡站 #911 1/64",
-            "ARbox|Porsche 911 Cup 亚洲保时捷 ARbox 卡雷拉杯 2026 Hero Car 1/64",
-            "ARbox|梅赛德斯-AMG G 63 Mastermind 定制版套装 1/64",
-            "ARbox|梅赛德斯-AMG GT R 2017款 绿色 1/64",
-            "ARbox|firefly萤火虫 新生绿 1/64",
-            "ARbox|蔚来 EP9 巴伐利亚蓝 1/64",
-            "ARbox|保时捷 911 GT3 R 2025年 GT世界挑战赛亚洲杯 冈山站 #911 1/64",
-            "ARbox|保时捷 911 GT3 R 2026年 中国超级跑车锦标赛 宁波站 绝对车队 #22 1/64",
-            "ARbox|宝马 Isetta TBC套装 无聊白 1/64",
-            "ARbox|红旗CA7601检阅车 - 抗战胜利八十周年纪念版 1/64",
-            "ARbox|梅赛德斯-迈巴赫S级 2021款 曜石黑 1/64（自销款）",
-            "ARbox|梅赛德斯-奔驰及博速 G-Class 9车套装 1/64",
-            "ARbox|丰田 世纪 1997款 黑色 1/64",
-            "ARbox|RUF SCR 2018款 白色 1/64",
-            "ARbox|RUF SCR 2018款 洋红色 1/64",
-            "ARbox|RUF SCR 2018款 橙色 1/64",
-            "ARbox|RUF CTR 周年版 2017款 GT银 1/64",
-            "ARbox|博速 S850 迈巴赫 Masterpiece 2023款 曜石黑 1/64",
-            "ARbox|梅赛德斯-迈巴赫S级 暗夜系列 2023款 曜石黑 1/64",
-            "ARbox|保时捷 911 GT3 R 2025年 GT世界挑战赛亚洲杯 北京站 #911 1/64",
-            "ARbox|红旗国礼 花青蓝/月白 1/64",
-            "ARbox|红旗国礼 山河万里艺术版 1/64",
-            "ARbox|红旗国礼 山河万里艺术版 礼盒版 1/64",
-            "ARbox|捷豹 XJ6 （X350） 黑色 1/64",
-            "ARbox|捷豹 XJ6 （X350） 绿色 1/64",
-            "ARbox|捷豹 XJ6 （X350） 蓝银色 1/64",
-            "ARbox|捷豹 XJ6 （X350） 白色 1/64",
-            "ARbox|宝马 Isetta 消防车套装 红色 1/64",
-            "ARbox|梅赛德斯-迈巴赫S级 2021款 航海蓝/卷云银 1/64",
-            "ARbox|梅赛德斯-AMG G 63 2019款 亚光铂金灰 1/64",
-            "ARbox|梅赛德斯-AMG S 63 E Performance 2023款 瓷器蓝 1/64（自销款）",
-            "ARbox|梅赛德斯-AMG G 63 55周年纪念 2022款 黑色 1/64",
-            "ARbox|梅赛德斯-AMG G 63 55周年纪念 2022款 白色 1/64",
-            "ARbox|梅赛德斯-AMG G 63 2019款 银色 1/64",
-            "ARbox|保时捷 911 GT3 R 2025年 泰国超级系列赛 B-Quik 绝对车队 #26 1/64",
-            "ARbox|宝马 Isetta 配滑雪板及拖车套装 蓝色 1/64",
-            "ARbox|保时捷 911 GT3 R 2026年 GT世界挑战赛亚洲杯 雪邦站 #918 1/64",
-            "ARbox|RUF SCR 2018款 爱尔兰绿 CTE展会版 1/64",
-            "ARbox|RUF CTR 周年版 2017款 繁花黄 - TENMIL LADC定制版 1/64",
-            "ARbox|RUF CTR 周年版 2017款 繁花黄 - TENMIL LADC金色定制版 1/64",
-            "ARbox|RUF SCR 2018款 爱尔兰绿 CTE展会版配金色底盘 1/64",
-            "ARbox|RUF SCR 2018款 爱尔兰绿 1/64",
-            "ARbox|RUF CTR 周年版 2017款 繁花黄 1/64",
-            "ARbox|RUF CTR 周年版 2017款 海湾蓝 1/64",
-            "ARbox|保时捷 911 GT3 R 2025年澳门格兰披治大赛车 #911 发布款 1/64",
-            "ARbox|保时捷 911 GT3 R 2025年澳门格兰披治大赛车 #911 1/64",
-            "ARbox|帕加尼 Zonda Cinque 2009款 绿色 1/64",
-            "ARbox|帕加尼 Zonda Cinque 2009款 白色 1/64",
-            "ARbox|帕加尼 Zonda F 2005年日内瓦车展发布款 银色 1/64",
-            "ARbox|保时捷 911 GT3 R 2025年 GT世界挑战赛亚洲杯 北京站 #321 1/64",
-            "ARbox|RUF Rodeo 概念原型车 2020款 1/64",
-            "ARbox|路虎卫士90/110 2020款 9车套装 1/64",
-            "ARbox|仰望U7 阿盖尔紫 1/64",
-            "ARbox|仰望U7 月曜银 1/64",
-            "ARbox|仰望U7 金属黑 1/64",
-            "ARbox|仰望U7 金属白 1/64",
-            "ARbox|博速 800 探险版 XLP 2020款 黄色 1/64",
-            "ARbox|梅赛德斯-AMG S 63 E Performance 2023款 海岳蓝 1/64",
-            "ARbox|仰望U8 越野玩家版 曜石黑 1/64",
-            "ARbox|仰望U8 越野玩家版 砂石绿 1/64",
-            "ARbox|仰望U9 赤霞丹朱 1/64",
-            "ARbox|仰望U9 月曜银 1/64",
-            "ARbox|仰望U9 阿盖尔紫 1/64",
-            "ARbox|仰望U9 极境森林绿 1/64",
-            "ARbox|博速 G-Class 2020款 蓝色 1/64",
-            "ARbox|博速 G-Class 探险套件版 2020款 黑色 1/64",
-            "ARbox|梅赛德斯-奔驰 S-Class Pullman - 2002 - 金 1/64",
-            "ARbox|梅赛德斯-奔驰 S-Class Pullman - 2002 - 黑 1/64",
-            "ARbox|梅赛德斯-迈巴赫S级 2021款 航海蓝 1/64",
-            "ARbox|梅赛德斯-迈巴赫S级 暗夜系列 2023款 皓沙银/玛瑙黑 1/64",
-            "ARbox|梅赛德斯-迈巴赫S级 暗夜系列 2023款 亚光黑 1/64",
-            "ARbox|丰田 GR86 2023款 红色 1/64",
-            "ARbox|丰田 GR86 2023款 黑色 1/64",
-            "ARbox|丰田 GR86 2023款 白色 1/64",
-            "ARbox|丰田 GR86 2023年澳门格兰披治大赛车70周年 “Hugy”合作款 1/64",
-            "ARbox|丰田 GR86 2023年澳门格兰披治大赛车70周年 “街道”合作款 1/64",
-            "ARbox|斯巴鲁 BRZ 2023款 白色 1/64",
-            "ARbox|斯巴鲁 BRZ 2023款 灰色 1/64",
-            "ARbox|斯巴鲁 BRZ 2023款 蓝色 1/64",
-            "ARbox|路虎卫士90 2023款 致敬版 1/64",
-            "ARbox|路虎卫士90 2023款 75周年纪念版 1/64",
-            "ARbox|路虎卫士90 2023款 亚光灰纪念版 1/64",
-            "ARbox|路虎卫士110 2022款 致敬版 1/64",
-            "ARbox|路虎卫士110 2023款 75周年纪念版 1/64",
-            "ARbox|路虎卫士110 2023款 亚光灰纪念版 1/64",
-            "ARbox|博速550探险版 2017款 亚光黑 1/64",
-            "ARbox|博速 G-Class 探险套件版 2020款 金属铜 1/64",
-            "ARbox|帕加尼 Zonda R 亚光碳纤维 1/64",
-            "ARbox|宝马 M3（E30）黑色 1/64",
-            "ARbox|帕加尼 Zonda R 白色 1/64",
-            "ARbox|RUF Rodeo 概念原型车 展会纪念版 1/64",
-            "ARbox|梅赛德斯-迈巴赫S级 2021款 曜石黑 1/64",
-            "ARbox|梅赛德斯-迈巴赫S级 2021款 钻石白 1/64",
-            "ARbox|梅赛德斯-迈巴赫S级 2021款 时空银 1/64",
-            "ARbox|梅赛德斯-迈巴赫S级 2021款 时空银/曜石黑 1/64",
-            "ARbox|梅赛德斯-迈巴赫S级 2021款 曜石黑/钻石白 1/64",
-            "ARbox|梅赛德斯-迈巴赫S级 2021款 卡拉哈里金/碧玺红 1/64",
-            "ARbox|梅赛德斯-迈巴赫S级 2021款 熔岩红 1/64",
-            "ARbox|梅赛德斯-迈巴赫S级 2021款 碧玺红/曜石黑 1/64",
-            "ARbox|梅赛德斯-迈巴赫S级 2021款 亚光黑 1/64",
-            "ARbox|梅赛德斯-AMG S 63 E Performance 2023款 亮贝母白 1/64（自销款）",
-            "ARbox|梅赛德斯-迈巴赫S级 2021款 复古蓝 1/64",
-            "ARbox|博速 800 探险版 XLP 2020款 黑色 1/64",
-            "ARbox|博速 800 探险版 XLP 2020款 白色 1/64",
-            "ARbox|博速 800 探险版 XLP 2020款 亚光黑 1/64",
-            "ARbox|博速 800 探险版 XLP 2020款 亚光橄榄绿 1/64",
-            "ARbox|博速550探险版 2017款 蓝色 1/64"
-        ];
+        const BRAND_LOGOS = {
+            '全部':          makeBrandLogoSvg('ALL', '#ef4444', '#991b1b'),
+            'AR Box':        makeBrandLogoSvg('AR', '#06b6d4', '#1e3a8a'),
+            'BBR':           makeBrandLogoSvg('BBR', '#dc2626', '#7f1d1d'),
+            'Tomytec (TLV)': makeBrandLogoSvg('TLV', '#f59e0b', '#b45309'),
+            'Pop Race':      makeBrandLogoSvg('PR', '#d946ef', '#6b21a8'),
+            'Mini GT':       makeBrandLogoSvg('MGT', '#10b981', '#065f46'),
+            'Inno64':        makeBrandLogoSvg('I64', '#f43f5e', '#881337'),
+            'Tarmac Works':  makeBrandLogoSvg('TW', '#0ea5e9', '#1e40af'),
+            'Hot Wheels':    makeBrandLogoSvg('HW', '#f97316', '#c2410c')
+        };
 
-        ARMODEL_RAW_LIST.forEach((line, idx) => {
-            const [rawBrand, rawName] = line.split('|');
-            SAMPLE_CARS.push({
-                id: `armodel-${String(idx + 1).padStart(3, '0')}`,
-                brand: rawBrand === 'BBR' ? 'BBR' : 'AR Box',
-                name: rawName,
-                code: '',
-                color: '',
-                price: 0,
-                status: 'wishlist',
-                image: '',
-                notes: '來源：AR Model 官網 1:64 清單',
-                createdAt: 1730000500000 + idx
-            });
-        });
-
-        let cars = [];
-        let activeBrand = '全部';
-        let activeStatus = 'all';
-        let deleteTargetId = null;
-        let uploadedImageData = '';
-        let quickUploadTargetId = null;
-        let photoSearchTargetId = null;
-        let currentPhotoSearchQuery = '';
-
-        function dismissOfficialTip() {
-            const tip = document.getElementById('officialPhotoTip');
-            if (tip) tip.classList.add('hidden');
-            try { localStorage.setItem('hide_official_photo_tip_v1', '1'); } catch (e) {}
+        function getBrandLogo(brand) {
+            if (BRAND_LOGOS[brand]) return BRAND_LOGOS[brand];
+            const initials = String(brand || '?').replace(/[^A-Za-z0-9\u4e00-\u9fa5]/g, '').slice(0, 2).toUpperCase() || '?';
+            return makeBrandLogoSvg(initials, '#475569', '#1e293b');
         }
 
         async function fetchDefaultCarsFromFile() {
@@ -1055,7 +795,9 @@
             saveToStorage();
             activeBrand = '全部';
             activeStatus = 'all';
+            activePhotoFilter = 'all';
             updateStatusTabUI();
+            updatePhotoTabUI();
             renderBrandFilters();
             renderGallery();
             closeCloudAuthModal();
@@ -1679,6 +1421,23 @@
             });
         }
 
+        function setPhotoFilter(filter) {
+            activePhotoFilter = filter;
+            updatePhotoTabUI();
+            renderGallery();
+        }
+
+        function updatePhotoTabUI() {
+            document.querySelectorAll('.photo-tab').forEach(btn => {
+                const isActive = btn.dataset.photo === activePhotoFilter;
+                btn.classList.toggle('bg-sky-600', isActive);
+                btn.classList.toggle('text-white', isActive);
+                btn.classList.toggle('shadow', isActive);
+                btn.classList.toggle('text-slate-400', !isActive);
+                btn.classList.toggle('hover:text-white', !isActive);
+            });
+        }
+
         function clearSearch() {
             const input = document.getElementById('searchInput');
             if (input) input.value = '';
@@ -1688,9 +1447,11 @@
         function resetFilters() {
             activeBrand = '全部';
             activeStatus = 'all';
+            activePhotoFilter = 'all';
             const input = document.getElementById('searchInput');
             if (input) input.value = '';
             updateStatusTabUI();
+            updatePhotoTabUI();
             renderBrandFilters();
             renderGallery();
         }
@@ -1708,11 +1469,13 @@
             container.innerHTML = brands.map(b => {
                 const count = b === '全部' ? cars.length : cars.filter(c => c.brand === b).length;
                 const isActive = activeBrand === b;
+                const logoSrc = getBrandLogo(b);
                 const cls = isActive
                     ? 'bg-red-600 text-white border-red-500 shadow-lg shadow-red-900/30'
                     : 'bg-showroom-bg text-slate-300 border-showroom-border hover:border-slate-500 hover:text-white';
                 return `
-                    <button onclick="selectBrand('${escapeHtml(b).replace(/'/g, "\\'")}')" class="shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition flex items-center gap-1.5 ${cls}">
+                    <button onclick="selectBrand('${escapeHtml(b).replace(/'/g, "\\'")}')" class="shrink-0 pl-1.5 pr-3.5 py-1.5 rounded-full text-xs font-semibold border transition flex items-center gap-2 ${cls}">
+                        <img src="${logoSrc}" alt="${escapeHtml(b)}" class="w-5 h-5 rounded-md object-cover shrink-0 shadow-sm">
                         <span>${escapeHtml(b)}</span>
                         <span class="text-[10px] px-1.5 py-0.2 rounded-full ${isActive ? 'bg-white/20 text-white' : 'bg-slate-800 text-slate-400'}">${count}</span>
                     </button>
@@ -1861,6 +1624,9 @@
                 if (activeBrand !== '全部' && car.brand !== activeBrand) return false;
                 if (activeStatus === 'owned' && car.status !== 'owned') return false;
                 if (activeStatus === 'wishlist' && car.status === 'owned') return false;
+                const hasImg = !!(car.image && String(car.image).trim());
+                if (activePhotoFilter === 'with' && !hasImg) return false;
+                if (activePhotoFilter === 'without' && hasImg) return false;
                 if (query) {
                     const hay = [car.brand, car.name, car.code, car.color, car.notes].join(' ').toLowerCase();
                     if (!hay.includes(query)) return false;
@@ -1877,7 +1643,7 @@
             });
 
             document.getElementById('showingCount').textContent = filtered.length;
-            const hasFilter = activeBrand !== '全部' || activeStatus !== 'all' || !!query;
+            const hasFilter = activeBrand !== '全部' || activeStatus !== 'all' || activePhotoFilter !== 'all' || !!query;
             document.getElementById('resetFiltersBtn').classList.toggle('hidden', !hasFilter);
             document.getElementById('activeFilterText').textContent = hasFilter ? '（已套用篩選條件）' : '';
 
@@ -1964,6 +1730,7 @@
             } catch (err) {}
             await loadFromStorage();
             updateStatusTabUI();
+            updatePhotoTabUI();
             renderBrandFilters();
             renderGallery();
             // 本機載入完成後，自動在背景合併最新 cars_default.json 的新車
