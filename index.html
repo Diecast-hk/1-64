@@ -217,21 +217,35 @@
         <!-- 2. 搜尋、狀態切換、排序與品牌篩選列 -->
         <section class="sticky top-[64px] z-30 bg-showroom-card border border-showroom-border rounded-2xl p-3 sm:p-4 space-y-3 sm:space-y-4 shadow-xl shadow-black/40">
             <div class="flex flex-col md:flex-row gap-2.5 sm:gap-3">
-                <div class="relative flex-1">
-                    <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
-                    <input
-                        type="text"
-                        id="searchInput"
-                        oninput="debouncedRenderGallery()"
-                        placeholder="搜尋車款型號、編號、牌子、顏色、備註..."
-                        class="w-full pl-10 pr-9 py-2.5 bg-showroom-bg border border-showroom-border focus:border-red-500 focus:ring-1 focus:ring-red-500 rounded-xl text-sm text-white placeholder-slate-500 outline-none transition"
+                <div class="flex items-center gap-2 flex-1">
+                    <div class="relative flex-1">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                        <input
+                            type="text"
+                            id="searchInput"
+                            oninput="debouncedRenderGallery()"
+                            placeholder="搜尋車款型號、編號、牌子、顏色、備註..."
+                            class="w-full pl-10 pr-9 py-2.5 bg-showroom-bg border border-showroom-border focus:border-red-500 focus:ring-1 focus:ring-red-500 rounded-xl text-sm text-white placeholder-slate-500 outline-none transition"
+                        >
+                        <button id="clearSearchBtn" onclick="clearSearch()" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs p-1">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </div>
+                    <!-- 手機版專用：收納/展開篩選條件按鈕 -->
+                    <button
+                        type="button"
+                        id="toggleFilterBtn"
+                        onclick="toggleMobileFilters()"
+                        class="md:hidden shrink-0 flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-showroom-bg border border-showroom-border hover:border-slate-500 text-xs font-semibold text-slate-200 transition"
+                        title="收起或展開篩選選項"
                     >
-                    <button id="clearSearchBtn" onclick="clearSearch()" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs p-1">
-                        <i class="fa-solid fa-xmark"></i>
+                        <i class="fa-solid fa-sliders text-red-400"></i>
+                        <span id="toggleFilterText">篩選</span>
+                        <i id="toggleFilterIcon" class="fa-solid fa-chevron-down text-[10px] text-slate-400 transition-transform duration-200"></i>
                     </button>
                 </div>
 
-                <div class="flex flex-wrap sm:flex-nowrap items-center gap-2.5">
+                <div id="filterControlsPanel" class="hidden md:flex flex-wrap sm:flex-nowrap items-center gap-2.5">
                     <div class="flex bg-showroom-bg p-1 rounded-xl border border-showroom-border w-full sm:w-auto">
                         <button onclick="setStatusFilter('all')" data-status="all" class="status-tab flex-1 sm:flex-none px-3 py-1.5 rounded-lg text-xs font-semibold transition">全部</button>
                         <button onclick="setStatusFilter('owned')" data-status="owned" class="status-tab flex-1 sm:flex-none px-3 py-1.5 rounded-lg text-xs font-semibold transition">已入手</button>
@@ -257,7 +271,7 @@
                 </div>
             </div>
 
-            <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1" id="brandFilterContainer"></div>
+            <div id="brandFilterContainer" class="hidden md:flex items-center gap-2 overflow-x-auto no-scrollbar pb-1"></div>
         </section>
 
         <!-- 3. 結果數量提示 -->
@@ -1414,467 +1428,44 @@
             if (menu) menu.classList.toggle('hidden');
         }
 
-        function setStatusFilter(status) {
-            activeStatus = status;
-            visibleCount = PAGE_SIZE;
-            updateStatusTabUI();
-            renderGallery();
-        }
+        // 手機版篩選列收納 / 展開切換
+        function toggleMobileFilters() {
+            const panel = document.getElementById('filterControlsPanel');
+            const brands = document.getElementById('brandFilterContainer');
+            const icon = document.getElementById('toggleFilterIcon');
+            const text = document.getElementById('toggleFilterText');
+            if (!panel || !brands) return;
 
-        function updateStatusTabUI() {
-            document.querySelectorAll('.status-tab').forEach(btn => {
-                const isActive = btn.dataset.status === activeStatus;
-                btn.classList.toggle('bg-red-600', isActive);
-                btn.classList.toggle('text-white', isActive);
-                btn.classList.toggle('shadow', isActive);
-                btn.classList.toggle('text-slate-400', !isActive);
-                btn.classList.toggle('hover:text-white', !isActive);
-            });
-        }
-
-        function setPhotoFilter(filter) {
-            activePhotoFilter = filter;
-            visibleCount = PAGE_SIZE;
-            updatePhotoTabUI();
-            renderGallery();
-        }
-
-        function updatePhotoTabUI() {
-            document.querySelectorAll('.photo-tab').forEach(btn => {
-                const isActive = btn.dataset.photo === activePhotoFilter;
-                btn.classList.toggle('bg-sky-600', isActive);
-                btn.classList.toggle('text-white', isActive);
-                btn.classList.toggle('shadow', isActive);
-                btn.classList.toggle('text-slate-400', !isActive);
-                btn.classList.toggle('hover:text-white', !isActive);
-            });
-        }
-
-        function clearSearch() {
-            const input = document.getElementById('searchInput');
-            if (input) input.value = '';
-            visibleCount = PAGE_SIZE;
-            renderGallery();
-        }
-
-        function resetFilters() {
-            activeBrand = '全部';
-            activeStatus = 'all';
-            activePhotoFilter = 'all';
-            visibleCount = PAGE_SIZE;
-            const input = document.getElementById('searchInput');
-            if (input) input.value = '';
-            updateStatusTabUI();
-            updatePhotoTabUI();
-            renderBrandFilters();
-            renderGallery();
-        }
-
-        function debouncedRenderGallery() {
-            clearTimeout(searchDebounceTimer);
-            searchDebounceTimer = setTimeout(() => {
-                visibleCount = PAGE_SIZE;
-                renderGallery();
-            }, 180);
-        }
-
-        function loadMoreCars() {
-            visibleCount += PAGE_SIZE;
-            renderGallery();
-        }
-
-        function resetFilters() {
-            activeBrand = '全部';
-            activeStatus = 'all';
-            activePhotoFilter = 'all';
-            const input = document.getElementById('searchInput');
-            if (input) input.value = '';
-            updateStatusTabUI();
-            updatePhotoTabUI();
-            renderBrandFilters();
-            renderGallery();
-        }
-
-        function getAllBrands() {
-            const set = new Set(DEFAULT_BRANDS);
-            cars.forEach(c => { if (c.brand) set.add(c.brand); });
-            return Array.from(set);
-        }
-
-        function renderBrandFilters() {
-            const container = document.getElementById('brandFilterContainer');
-            if (!container) return;
-            const brands = ['全部', ...getAllBrands()];
-            container.innerHTML = brands.map(b => {
-                const count = b === '全部' ? cars.length : cars.filter(c => c.brand === b).length;
-                const isActive = activeBrand === b;
-                const logoSrc = getBrandLogo(b);
-                const cls = isActive
-                    ? 'bg-red-600 text-white border-red-500 shadow-lg shadow-red-900/30'
-                    : 'bg-showroom-bg text-slate-300 border-showroom-border hover:border-slate-500 hover:text-white';
-                return `
-                    <button onclick="selectBrand('${escapeHtml(b).replace(/'/g, "\\'")}')" class="shrink-0 pl-1.5 pr-3.5 py-1.5 rounded-full text-xs font-semibold border transition flex items-center gap-2 ${cls}">
-                        <img src="${logoSrc}" alt="${escapeHtml(b)}" class="w-5 h-5 rounded-md object-cover shrink-0 shadow-sm">
-                        <span>${escapeHtml(b)}</span>
-                        <span class="text-[10px] px-1.5 py-0.2 rounded-full ${isActive ? 'bg-white/20 text-white' : 'bg-slate-800 text-slate-400'}">${count}</span>
-                    </button>
-                `;
-            }).join('');
-        }
-
-        function selectBrand(brand) {
-            activeBrand = brand;
-            visibleCount = PAGE_SIZE;
-            renderBrandFilters();
-            renderGallery();
-        }
-
-        function toggleStatus(id) {
-            const car = cars.find(c => c.id === id);
-            if (!car) return;
-            car.status = car.status === 'owned' ? 'wishlist' : 'owned';
-            saveToStorage();
-            renderGallery();
-            showToast(car.status === 'owned' ? `已標記「${car.name}」為已入手！` : `已將「${car.name}」移回願望清單`, car.status === 'owned' ? 'success' : 'info');
-        }
-
-        function triggerQuickImageUpload(id) {
-            quickUploadTargetId = id;
-            const input = document.getElementById('quickImageUploadInput');
-            if (input) { input.value = ''; input.click(); }
-        }
-
-        function handleQuickImageUpload(event) {
-            const file = event.target.files[0];
-            if (!file || !quickUploadTargetId) return;
-            const car = cars.find(c => c.id === quickUploadTargetId);
-            if (!car) return;
-            compressImageFile(file, (dataUrl) => {
-                car.image = dataUrl;
-                saveToStorage();
-                renderGallery();
-                showToast(`已更新「${car.name}」相片！`);
-            });
-        }
-        function openLightbox(id, imgSrc = '', titleText = '', metaText = '') {
-            const car = cars.find(c => c.id === id);
-            const finalSrc = imgSrc || (car && car.image) || '';
-            if (!finalSrc) return;
-            const imgEl = document.getElementById('lightboxImg');
-            imgEl.src = ''; // 先清空舊圖，避免閃出上一張
-            imgEl.src = finalSrc;
-            document.getElementById('lightboxTitle').textContent = titleText || (car ? `${car.brand} - ${car.name}` : '');
-            document.getElementById('lightboxMeta').textContent = metaText || (car ? [car.code, car.color, car.price ? `HK$${car.price}` : ''].filter(Boolean).join(' • ') : '');
-            const modal = document.getElementById('lightboxModal');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
-        }
-
-        function closeLightbox() {
-            const modal = document.getElementById('lightboxModal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
-        }
-
-        function populateBrandSelect(selectedBrand = 'Tomytec (TLV)') {
-            const select = document.getElementById('carBrandSelect');
-            if (!select) return;
-            const brands = getAllBrands();
-            select.innerHTML = brands.map(b => `<option value="${escapeHtml(b)}">${escapeHtml(b)}</option>`).join('') +
-                `<option value="__NEW__">+ 新增自訂品牌...</option>`;
-            if (brands.includes(selectedBrand)) select.value = selectedBrand;
-            toggleCustomBrandInput();
-        }
-
-        function toggleCustomBrandInput() {
-            const select = document.getElementById('carBrandSelect');
-            const customInput = document.getElementById('carBrandCustom');
-            if (!select || !customInput) return;
-            customInput.classList.toggle('hidden', select.value !== '__NEW__');
-        }
-
-        function openModal(id = null) {
-            const modal = document.getElementById('carModal');
-            const form = document.getElementById('carForm');
-            form.reset();
-            uploadedImageData = '';
-            document.getElementById('imagePreviewWrap').classList.add('hidden');
-
-            if (id) {
-                const car = cars.find(c => c.id === id);
-                if (!car) return;
-                document.getElementById('modalTitle').innerHTML = '<i class="fa-solid fa-pen-to-square text-sky-400"></i> 編輯車模';
-                document.getElementById('carId').value = car.id;
-                populateBrandSelect(car.brand);
-                document.getElementById('carName').value = car.name || '';
-                document.getElementById('carCode').value = car.code || '';
-                document.getElementById('carColor').value = car.color || '';
-                document.getElementById('carPrice').value = car.price || '';
-                document.getElementById('carNotes').value = car.notes || '';
-                const radio = document.querySelector(`input[name="carStatus"][value="${car.status || 'wishlist'}"]`);
-                if (radio) radio.checked = true;
-                if (car.image) {
-                    if (car.image.startsWith('data:')) uploadedImageData = car.image;
-                    else document.getElementById('carImageUrl').value = car.image;
-                    showImagePreview(car.image);
-                }
+            const isHidden = panel.classList.contains('hidden');
+            if (isHidden) {
+                panel.classList.remove('hidden');
+                panel.classList.add('flex');
+                brands.classList.remove('hidden');
+                brands.classList.add('flex');
+                if (icon) icon.classList.add('rotate-180');
+                if (text) text.textContent = '收起';
             } else {
-                document.getElementById('modalTitle').innerHTML = '<i class="fa-solid fa-plus-circle text-red-500"></i> 新增車模';
-                document.getElementById('carId').value = '';
-                populateBrandSelect(activeBrand !== '全部' ? activeBrand : 'Tomytec (TLV)');
+                panel.classList.add('hidden');
+                panel.classList.remove('flex');
+                brands.classList.add('hidden');
+                brands.classList.remove('flex');
+                if (icon) icon.classList.remove('rotate-180');
+                if (text) text.textContent = '篩選';
             }
-
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
         }
-
-        function closeModal() {
-            const modal = document.getElementById('carModal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
-        }
-
-        function updateStats() {
-            const total = cars.length;
-            const ownedCars = cars.filter(c => c.status === 'owned');
-            const wishlistCars = cars.filter(c => c.status !== 'owned');
-            const ownedValue = ownedCars.reduce((sum, c) => sum + (Number(c.price) || 0), 0);
-            const wishlistValue = wishlistCars.reduce((sum, c) => sum + (Number(c.price) || 0), 0);
-            const percent = total > 0 ? Math.round((ownedCars.length / total) * 100) : 0;
-
-            document.getElementById('statTotal').textContent = total;
-            document.getElementById('statOwned').textContent = ownedCars.length;
-            document.getElementById('statOwnedValue').textContent = `HK$${ownedValue.toLocaleString()}`;
-            document.getElementById('statWishlist').textContent = wishlistCars.length;
-            document.getElementById('statWishlistValue').textContent = `HK$${wishlistValue.toLocaleString()}`;
-            document.getElementById('statPercent').textContent = `${percent}%`;
-            document.getElementById('statProgressBar').style.width = `${percent}%`;
-            document.getElementById('statProgressText').textContent =
-                percent === 100 ? '恭喜晒！全部心頭好已經儲齊！' :
-                ownedCars.length === 0 ? '撳每張卡片嘅「未買」就可以標記已入手！' :
-                `仲差 ${wishlistCars.length} 部就儲齊你而家嘅清單！`;
-        }
-
-        function renderGallery() {
-            updateStats();
-            const query = (document.getElementById('searchInput')?.value || '').trim().toLowerCase();
-            const sort = document.getElementById('sortSelect')?.value || 'newest';
-            const clearBtn = document.getElementById('clearSearchBtn');
-            if (clearBtn) clearBtn.classList.toggle('hidden', !query);
-
-            let filtered = cars.filter(car => {
-                if (activeBrand !== '全部' && car.brand !== activeBrand) return false;
-                if (activeStatus === 'owned' && car.status !== 'owned') return false;
-                if (activeStatus === 'wishlist' && car.status === 'owned') return false;
-                const hasImg = !!(car.image && String(car.image).trim());
-                if (activePhotoFilter === 'with' && !hasImg) return false;
-                if (activePhotoFilter === 'without' && hasImg) return false;
-                if (query) {
-                    const hay = [car.brand, car.name, car.code, car.color, car.notes].join(' ').toLowerCase();
-                    if (!hay.includes(query)) return false;
-                }
-                return true;
-            });
-
-            filtered.sort((a, b) => {
-                if (sort === 'brand') return (a.brand || '').localeCompare(b.brand || '');
-                if (sort === 'name') return (a.name || '').localeCompare(b.name || '');
-                if (sort === 'price_desc') return (Number(b.price) || 0) - (Number(a.price) || 0);
-                if (sort === 'price_asc') return (Number(a.price) || 0) - (Number(b.price) || 0);
-                return (b.createdAt || 0) - (a.createdAt || 0);
-            });
 
             document.getElementById('showingCount').textContent = filtered.length;
             const hasFilter = activeBrand !== '全部' || activeStatus !== 'all' || activePhotoFilter !== 'all' || !!query;
             document.getElementById('resetFiltersBtn').classList.toggle('hidden', !hasFilter);
             document.getElementById('activeFilterText').textContent = hasFilter ? '（已套用篩選條件）' : '';
 
-            const grid = document.getElementById('carGrid');
-            const emptyState = document.getElementById('emptyState');
-            const loadMoreContainer = document.getElementById('loadMoreContainer');
-            const loadMoreText = document.getElementById('loadMoreText');
-
-            if (filtered.length === 0) {
-                grid.innerHTML = '';
-                emptyState.classList.remove('hidden');
-                if (loadMoreContainer) loadMoreContainer.classList.add('hidden');
-                return;
+            // 如果手機版有套用任何狀態/圖片/品牌篩選，令「篩選」按鈕亮起提示
+            const filterBtn = document.getElementById('toggleFilterBtn');
+            if (filterBtn) {
+                const hasPanelFilter = activeBrand !== '全部' || activeStatus !== 'all' || activePhotoFilter !== 'all';
+                filterBtn.classList.toggle('border-red-500/60', hasPanelFilter);
+                filterBtn.classList.toggle('bg-red-950/40', hasPanelFilter);
             }
-            emptyState.classList.add('hidden');
-
-            const displayCars = filtered.slice(0, visibleCount);
-            const remaining = filtered.length - displayCars.length;
-
-            if (loadMoreContainer && loadMoreText) {
-                if (remaining > 0) {
-                    loadMoreContainer.classList.remove('hidden');
-                    loadMoreText.textContent = `顯示更多車模（仲有 ${remaining} 部）`;
-                } else {
-                    loadMoreContainer.classList.add('hidden');
-                }
-            }
-
-            grid.innerHTML = displayCars.map(car => {
-                const style = BRAND_STYLES[car.brand] || BRAND_STYLES.default;
-                const isOwned = car.status === 'owned';
-                const hasImg = !!car.image;
-
-                return `
-                    <article class="group bg-showroom-card hover:bg-showroom-cardHover border border-showroom-border hover:border-slate-600 rounded-2xl overflow-hidden flex flex-col transition-all duration-200 shadow-lg">
-                        <div class="car-card-img-wrap relative h-44 flex items-center justify-center overflow-hidden ${hasImg ? 'cursor-zoom-in' : ''}" ${hasImg ? `onclick="const i=this.querySelector('img'); openLightbox('${escapeHtml(car.id).replace(/'/g, "\\'")}', i ? i.currentSrc || i.src : '', this.dataset.title, this.dataset.meta)" data-title="${escapeHtml(`${car.brand} - ${car.name}`)}" data-meta="${escapeHtml([car.code, car.color, car.price ? `HK$${car.price}` : ''].filter(Boolean).join(' • '))}"` : ''}>
-                            ${hasImg
-                                ? `<img src="${escapeHtml(car.image)}" alt="${escapeHtml(car.name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 z-10" onerror="this.remove(); const fb = this.parentElement.querySelector('[data-img-fallback]'); if (fb) fb.classList.remove('hidden');">`
-                                : ''
-                            }
-                            <div data-img-fallback class="${hasImg ? 'hidden' : ''} w-full h-full bg-gradient-to-br ${style.bg} flex flex-col items-center justify-center p-4 text-center">
-                                <i class="fa-solid fa-car-side text-4xl ${style.icon} mb-2"></i>
-                                <span class="text-[11px] font-bold uppercase tracking-widest text-slate-300/80">${escapeHtml(car.brand)}</span>
-                                ${car.code ? `<span class="mt-1 text-[10px] font-mono px-2 py-0.5 rounded bg-black/30 text-slate-300">${escapeHtml(car.code)}</span>` : ''}
-                            </div>
-                            <span class="absolute top-2.5 left-2.5 z-20 text-[10px] font-bold px-2.5 py-1 rounded-full border backdrop-blur-md ${style.badge}">
-                                ${escapeHtml(car.brand)}
-                            </span>
-                            <button onclick="event.stopPropagation(); toggleStatus(this.dataset.id)" data-id="${escapeHtml(car.id)}" class="absolute top-2.5 right-2.5 z-20 text-[10px] font-bold px-2.5 py-1 rounded-full border backdrop-blur-md transition ${
-                                isOwned
-                                    ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 hover:bg-emerald-500/30'
-                                    : 'bg-amber-500/20 text-amber-300 border-amber-500/40 hover:bg-amber-500/30'
-                            }">
-                                <i class="fa-solid ${isOwned ? 'fa-circle-check' : 'fa-heart'} mr-1"></i>${isOwned ? '已入手' : '未買'}
-                            </button>
-                            <div class="absolute bottom-2.5 right-2.5 z-20 flex items-center gap-1.5" onclick="event.stopPropagation()">
-                                <button onclick="searchOfficialPhotoById(this.dataset.id)" data-id="${escapeHtml(car.id)}" title="搜尋官方圖片" class="w-8 h-8 rounded-lg bg-black/65 hover:bg-sky-600 text-slate-200 hover:text-white border border-white/10 backdrop-blur-sm flex items-center justify-center text-xs transition">
-                                    <i class="fa-solid fa-magnifying-glass"></i>
-                                </button>
-                                <button onclick="triggerQuickImageUpload(this.dataset.id)" data-id="${escapeHtml(car.id)}" title="上傳實物相片" class="w-8 h-8 rounded-lg bg-black/65 hover:bg-emerald-600 text-slate-200 hover:text-white border border-white/10 backdrop-blur-sm flex items-center justify-center text-xs transition">
-                                    <i class="fa-solid fa-camera"></i>
-                                </button>
-                            </div>
-                        </div>
-                        <div class="p-4 flex-1 flex flex-col gap-2.5">
-                            <div>
-                                <h3 class="text-sm font-bold text-white leading-snug line-clamp-2">${escapeHtml(car.name)}</h3>
-                                <div class="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1.5 text-[11px] text-slate-400">
-                                    ${car.code ? `<span class="font-mono text-slate-300 bg-slate-800/80 px-1.5 py-0.5 rounded">${escapeHtml(car.code)}</span>` : ''}
-                                    ${car.color ? `<span class="truncate"><i class="fa-solid fa-palette mr-1 text-slate-500"></i>${escapeHtml(car.color)}</span>` : ''}
-                                </div>
-                            </div>
-                            ${car.notes ? `<p class="text-[11px] text-slate-400/90 line-clamp-2 leading-relaxed">${escapeHtml(car.notes)}</p>` : ''}
-                            <div class="mt-auto pt-3 border-t border-showroom-border/80 flex items-center justify-between gap-2">
-                                <span class="text-sm font-extrabold ${car.price ? 'text-white' : 'text-slate-500'}">
-                                    ${car.price ? `HK$${Number(car.price).toLocaleString()}` : '未定價'}
-                                </span>
-                                <div class="flex items-center gap-1">
-                                    <button onclick="openModal(this.dataset.id)" data-id="${escapeHtml(car.id)}" title="編輯車模" class="w-8 h-8 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-sky-400 flex items-center justify-center text-xs transition">
-                                        <i class="fa-solid fa-pen"></i>
-                                    </button>
-                                    <button onclick="promptDelete(this.dataset.id)" data-id="${escapeHtml(car.id)}" title="刪除車模" class="w-8 h-8 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-red-400 flex items-center justify-center text-xs transition">
-                                        <i class="fa-solid fa-trash"></i>
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                    </article>
-                `;
-            }).join('');
-        }
-
-        document.addEventListener('DOMContentLoaded', async () => {
-            try {
-                if (localStorage.getItem('hide_official_photo_tip_v1') === '1') {
-                    const tip = document.getElementById('officialPhotoTip');
-                    if (tip) tip.classList.add('hidden');
-                }
-            } catch (err) {}
-            await loadFromStorage();
-            updateStatusTabUI();
-            updatePhotoTabUI();
-            renderBrandFilters();
-            renderGallery();
-            // 已徹底停用啟動時自動合併 cars_default.json，避免已刪除車模自動彈返出嚟
-        });
-    </script>
-
-    <!-- 雲端同步模組 (Firebase Auth + Firestore) -->
-    <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import {
-            getAuth,
-            onAuthStateChanged,
-            GoogleAuthProvider,
-            signInWithPopup,
-            signInWithEmailAndPassword,
-            createUserWithEmailAndPassword,
-            signOut
-        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import {
-            getFirestore,
-            doc,
-            setDoc,
-            onSnapshot
-        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
-
-        const appId = typeof __app_id !== 'undefined' ? __app_id : 'diecast-164-manager';
-        const firebaseConfig = typeof __firebase_config !== 'undefined'
-            ? JSON.parse(__firebase_config)
-            : {
-                apiKey: "AIzaSyCHzppIwC8B0AsKC4v-M5A3JVrBpplmR3Q",
-                authDomain: "minicar-cb062.firebaseapp.com",
-                projectId: "minicar-cb062",
-                storageBucket: "minicar-cb062.firebasestorage.app",
-                messagingSenderId: "213403721769",
-                appId: "1:213403721769:web:eeb4318ffc0855c6a23c38",
-                measurementId: "G-CVCRV8ZEQ6"
-            };
-
-        let app = null, auth = null, db = null;
-        let currentUser = null;
-        let unsubscribeSnapshot = null;
-        let syncTimer = null;
-
-        function hasValidConfig(cfg) {
-            return cfg && cfg.apiKey && cfg.projectId;
-        }
-
-        function updateCloudUI(user) {
-            const btnText = document.getElementById('cloudAuthText');
-            const btnIcon = document.getElementById('cloudAuthIcon');
-            const dot = document.getElementById('syncDot');
-            const signedInView = document.getElementById('cloudSignedInView');
-            const signedOutView = document.getElementById('cloudSignedOutView');
-            const emailEl = document.getElementById('cloudUserEmail');
-            const uidEl = document.getElementById('cloudUserIdText');
-            const notice = document.getElementById('cloudConfigNotice');
-
-            if (notice) notice.classList.toggle('hidden', hasValidConfig(firebaseConfig));
-
-            if (user && !user.isAnonymous) {
-                if (btnText) btnText.textContent = '已同步';
-                if (btnIcon) btnIcon.className = 'fa-solid fa-cloud-check text-emerald-400';
-                if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
-                if (signedInView) signedInView.classList.remove('hidden');
-                if (signedOutView) signedOutView.classList.add('hidden');
-                if (emailEl) emailEl.textContent = user.email || user.displayName || '雲端帳號';
-                if (uidEl) uidEl.textContent = `UID: ${user.uid}`;
-            } else {
-                if (btnText) btnText.textContent = '雲端登入';
-                if (btnIcon) btnIcon.className = 'fa-solid fa-cloud';
-                if (dot) dot.className = 'w-2 h-2 rounded-full bg-slate-400';
-                if (signedInView) signedInView.classList.add('hidden');
-                if (signedOutView) signedOutView.classList.remove('hidden');
-            }
-        }
-
-        function startCloudListener(user) {
-            if (!db || !user) return;
-            if (unsubscribeSnapshot) unsubscribeSnapshot();
-            const userDocRef = doc(db, 'artifacts', appId, 'users', user.uid, 'collection', 'main');
-            unsubscribeSnapshot = onSnapshot(userDocRef, (snap) => {
-                if (snap.exists()) {
-                    const data = snap.data();
-                    if (Array.isArray(data.cars)) applyCarsFromCloud(data.cars);
-                } else if (!user.isAnonymous) {
-                    window.syncCarsToCloud(false);
-                }
             }, (err) => console.error('雲端同步監聽失敗:', err));
         }
 
