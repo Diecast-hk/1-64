@@ -421,7 +421,7 @@
             <button onclick="closeLightbox()" class="self-end w-9 h-9 rounded-full bg-slate-800/80 hover:bg-slate-700 text-white flex items-center justify-center transition">
                 <i class="fa-solid fa-xmark"></i>
             </button>
-            <img id="lightboxImg" src="" alt="放大相片" class="max-h-[70vh] w-auto max-w-full object-contain rounded-2xl border border-showroom-border shadow-2xl bg-showroom-card">
+            <img id="lightboxImg" src="" alt="放大相片" referrerpolicy="no-referrer" class="max-h-[70vh] w-auto max-w-full object-contain rounded-2xl border border-showroom-border shadow-2xl bg-showroom-card">
             <div class="text-center space-y-1">
                 <p id="lightboxTitle" class="text-base sm:text-lg font-bold text-white"></p>
                 <p id="lightboxMeta" class="text-xs text-slate-400"></p>
@@ -1520,7 +1520,9 @@
         function openLightbox(id) {
             const car = cars.find(c => c.id === id);
             if (!car || !car.image) return;
-            document.getElementById('lightboxImg').src = car.image;
+            const imgEl = document.getElementById('lightboxImg');
+            imgEl.src = ''; // 先清空舊圖，避免閃出上一張
+            imgEl.src = car.image;
             document.getElementById('lightboxTitle').textContent = `${car.brand} - ${car.name}`;
             document.getElementById('lightboxMeta').textContent = [car.code, car.color, car.price ? `HK$${car.price}` : ''].filter(Boolean).join(' • ');
             const modal = document.getElementById('lightboxModal');
