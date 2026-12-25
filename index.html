@@ -987,14 +987,24 @@
             }
         }
 
-        function previewImageUrl() {
-            const url = document.getElementById('carImageUrl').value.trim();
-            if (url) {
-                uploadedImageData = '';
-                showImagePreview(url);
-            } else if (!uploadedImageData) {
-                document.getElementById('imagePreviewWrap').classList.add('hidden');
-            }
+        // 自動修復重複或空白的 ID，避免點擊「已入手 / 搜尋官方圖」時全部指向同一部車
+        function ensureUniqueCarIds(list) {
+            if (!Array.isArray(list)) return { list: [], fixedCount: 0 };
+            const seen = new Set();
+            let fixedCount = 0;
+            const now = Date.now();
+            const result = list.map((car, idx) => {
+                if (!car) return car;
+                let id = String(car.id || '').trim();
+                if (!id || seen.has(id)) {
+                    id = `car-u-${now}-${idx}-${Math.random().toString(36).slice(2, 6)}`;
+                    fixedCount++;
+                }
+                seen.add(id);
+                return { ...car, id };
+            });
+            return { list: result, fixedCount };
+        }
         }
 
         function handleImageUpload(event) {
@@ -1008,23 +1018,23 @@
         }
 
         function showImagePreview(src) {
-            document.getElementById('imagePreview').src = src;
-            document.getElementById('imagePreviewWrap').classList.remove('hidden');
-        }
-
-        function clearImage() {
-            uploadedImageData = '';
-            document.getElementById('carImageUrl').value = '';
-            document.getElementById('carImageFile').value = '';
-            document.getElementById('imagePreviewWrap').classList.add('hidden');
-        }
-
-        function handleFormSubmit(event) {
-            event.preventDefault();
-            let brand = document.getElementById('carBrandSelect').value;
-            if (brand === '__NEW__') {
-                brand = document.getElementById('carBrandCustom').value.trim();
-                if (!brand) return showToast('請輸入自訂品牌名稱', 'error');
+        async function loadFromStorage() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed) && parsed.length > 0) {
+                        const { list, fixedCount } = ensureUniqueCarIds(parsed);
+                        cars = list;
+                        if (fixedCount > 0) {
+                            console.log(`已自動修復 ${fixedCount} 筆重複 ID`);
+                            saveToStorage();
+                        }
+                        return;
+                    }
+                }
+            } catch (err) {
+                console.error('讀取本機資料失敗：', err);
             }
             const id = document.getElementById('carId').value;
             const name = document.getElementById('carName').value.trim();
@@ -1214,6 +1224,7 @@
 
         function normalizeImportedCars(rows) {
             const existingMap = new Map(cars.map(c => [c.id, c]));
+            const seenImportIds = new Set();
             // 清理 Excel/CSV 常見的隱藏空格與 BOM 字元 (\uFEFF, \u00A0)
             const cleanKey = (k) => String(k || '').replace(/[\uFEFF\u00A0\s]+/g, '').trim();
             const getField = (row, keys) => {
@@ -1227,7 +1238,11 @@
             };
 
             return rows.map((r, idx) => {
-                const id = String(getField(r, ['ID', 'id']) ?? `imp-${Date.now()}-${idx}`).trim();
+                let id = String(getField(r, ['ID', 'id']) ?? '').trim();
+                if (!id || seenImportIds.has(id)) {
+                    id = `imp-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 5)}`;
+                }
+                seenImportIds.add(id);
                 const existing = existingMap.get(id);
                 const rawStatus = String(
                     getField(r, ['入手狀態', '狀態', '已入手', 'status']) ?? 'wishlist'
@@ -1362,8 +1377,12 @@
 
         function applyCarsFromCloud(cloudCars) {
             if (!Array.isArray(cloudCars) || cloudCars.length === 0) return;
-            cars = cloudCars;
+            const { list, fixedCount } = ensureUniqueCarIds(cloudCars);
+            cars = list;
             try { localStorage.setItem(STORAGE_KEY, JSON.stringify(cars)); } catch (e) {}
+            if (fixedCount > 0 && typeof window.__syncCarsToCloudDebounced === 'function') {
+                window.__syncCarsToCloudDebounced();
+            }
             renderBrandFilters();
             renderGallery();
             // 已徹底停用自動從 cars_default.json 補回舊車，確保刪除與覆蓋式匯入 100% 保留
