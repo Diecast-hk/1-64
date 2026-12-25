@@ -1454,6 +1454,267 @@
             }
         }
 
+        function setStatusFilter(status) {
+            activeStatus = status;
+            visibleCount = PAGE_SIZE;
+            updateStatusTabUI();
+            renderGallery();
+        }
+
+        function updateStatusTabUI() {
+            document.querySelectorAll('.status-tab').forEach(btn => {
+                const isActive = btn.dataset.status === activeStatus;
+                btn.className = isActive
+                    ? 'status-tab flex-1 sm:flex-none px-3 py-1.5 rounded-lg text-xs font-bold bg-red-600 text-white shadow transition'
+                    : 'status-tab flex-1 sm:flex-none px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition';
+            });
+        }
+
+        function setPhotoFilter(photo) {
+            activePhotoFilter = photo;
+            visibleCount = PAGE_SIZE;
+            updatePhotoTabUI();
+            renderGallery();
+        }
+
+        function updatePhotoTabUI() {
+            document.querySelectorAll('.photo-tab').forEach(btn => {
+                const isActive = btn.dataset.photo === activePhotoFilter;
+                btn.className = isActive
+                    ? 'photo-tab flex-1 sm:flex-none px-2.5 py-1.5 rounded-lg text-xs font-bold bg-sky-600 text-white shadow transition whitespace-nowrap'
+                    : 'photo-tab flex-1 sm:flex-none px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition whitespace-nowrap';
+            });
+        }
+
+        function setBrandFilter(brand) {
+            activeBrand = brand;
+            visibleCount = PAGE_SIZE;
+            renderBrandFilters();
+            renderGallery();
+        }
+
+        function clearSearch() {
+            const input = document.getElementById('searchInput');
+            if (input) input.value = '';
+            visibleCount = PAGE_SIZE;
+            renderGallery();
+        }
+
+        function resetFilters() {
+            const input = document.getElementById('searchInput');
+            if (input) input.value = '';
+            activeBrand = '全部';
+            activeStatus = 'all';
+            activePhotoFilter = 'all';
+            visibleCount = PAGE_SIZE;
+            updateStatusTabUI();
+            updatePhotoTabUI();
+            renderBrandFilters();
+            renderGallery();
+        }
+
+        function debouncedRenderGallery() {
+            visibleCount = PAGE_SIZE;
+            clearTimeout(searchDebounceTimer);
+            searchDebounceTimer = setTimeout(() => renderGallery(), 180);
+        }
+
+        function loadMoreCars() {
+            visibleCount += PAGE_SIZE;
+            renderGallery();
+        }
+
+        function toggleStatus(id) {
+            const car = cars.find(c => String(c.id) === String(id));
+            if (!car) return;
+            car.status = car.status === 'owned' ? 'wishlist' : 'owned';
+            saveToStorage();
+            renderGallery();
+            showToast(car.status === 'owned' ? `已標記「${car.name}」為已入手！` : `已將「${car.name}」移回未買清單`, car.status === 'owned' ? 'success' : 'info');
+        }
+
+        function openModal(id = null) {
+            const modal = document.getElementById('carModal');
+            const select = document.getElementById('carBrandSelect');
+            const customInput = document.getElementById('carBrandCustom');
+            if (!modal || !select) return;
+
+            const allBrands = Array.from(new Set([...DEFAULT_BRANDS, ...cars.map(c => c.brand).filter(Boolean)]));
+            select.innerHTML = allBrands.map(b => `<option value="${escapeHtml(b)}">${escapeHtml(b)}</option>`).join('') + '<option value="__NEW__">+ 新增其他品牌...</option>';
+            customInput.classList.add('hidden');
+            customInput.value = '';
+
+            if (id) {
+                const car = cars.find(c => String(c.id) === String(id));
+                if (!car) return;
+                document.getElementById('modalTitle').innerHTML = '<i class="fa-solid fa-pen-to-square text-sky-400"></i> 編輯車模';
+                document.getElementById('carId').value = car.id;
+                select.value = allBrands.includes(car.brand) ? car.brand : '__NEW__';
+                if (select.value === '__NEW__') {
+                    customInput.classList.remove('hidden');
+                    customInput.value = car.brand;
+                }
+                document.getElementById('carName').value = car.name || '';
+                document.getElementById('carCode').value = car.code || '';
+                document.getElementById('carColor').value = car.color || '';
+                document.getElementById('carPrice').value = car.price || '';
+                document.getElementById('carNotes').value = car.notes || '';
+                const statusRadio = document.querySelector(`input[name="carStatus"][value="${car.status === 'owned' ? 'owned' : 'wishlist'}"]`);
+                if (statusRadio) statusRadio.checked = true;
+                uploadedImageData = (car.image && car.image.startsWith('data:')) ? car.image : '';
+                document.getElementById('carImageUrl').value = uploadedImageData ? '' : (car.image || '');
+                if (car.image) showImagePreview(car.image);
+                else document.getElementById('imagePreviewWrap').classList.add('hidden');
+            } else {
+                document.getElementById('modalTitle').innerHTML = '<i class="fa-solid fa-plus-circle text-red-500"></i> 新增車模';
+                document.getElementById('carForm').reset();
+                document.getElementById('carId').value = '';
+                uploadedImageData = '';
+                document.getElementById('imagePreviewWrap').classList.add('hidden');
+                if (activeBrand !== '全部' && allBrands.includes(activeBrand)) select.value = activeBrand;
+            }
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeModal() {
+            const modal = document.getElementById('carModal');
+            if (!modal) return;
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function toggleCustomBrandInput() {
+            const select = document.getElementById('carBrandSelect');
+            const customInput = document.getElementById('carBrandCustom');
+            if (!select || !customInput) return;
+            customInput.classList.toggle('hidden', select.value !== '__NEW__');
+        }
+
+        function triggerQuickImageUpload(id) {
+            quickUploadTargetId = id;
+            const input = document.getElementById('quickImageUploadInput');
+            if (input) input.click();
+        }
+
+        function handleQuickImageUpload(event) {
+            const file = event.target.files[0];
+            if (!file || !quickUploadTargetId) return;
+            const targetCar = cars.find(c => String(c.id) === String(quickUploadTargetId));
+            if (!targetCar) return;
+            compressImageFile(file, (dataUrl) => {
+                targetCar.image = dataUrl;
+                saveToStorage();
+                renderGallery();
+                showToast(`已更新「${targetCar.name}」相片！`);
+                quickUploadTargetId = null;
+                event.target.value = '';
+            });
+        }
+
+        function openLightbox(id) {
+            const car = cars.find(c => String(c.id) === String(id));
+            if (!car || !car.image) return;
+            document.getElementById('lightboxImg').src = car.image;
+            document.getElementById('lightboxTitle').textContent = car.name;
+            document.getElementById('lightboxMeta').textContent = [car.brand, car.code, car.color].filter(Boolean).join(' • ');
+            const modal = document.getElementById('lightboxModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeLightbox() {
+            const modal = document.getElementById('lightboxModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function dismissOfficialTip() {
+            const tip = document.getElementById('officialPhotoTip');
+            if (tip) tip.classList.add('hidden');
+        }
+
+        function updateStats() {
+            const total = cars.length;
+            const ownedCars = cars.filter(c => c.status === 'owned');
+            const wishlistCars = cars.filter(c => c.status !== 'owned');
+            const ownedValue = ownedCars.reduce((sum, c) => sum + (Number(c.price) || 0), 0);
+            const wishlistValue = wishlistCars.reduce((sum, c) => sum + (Number(c.price) || 0), 0);
+            const percent = total > 0 ? Math.round((ownedCars.length / total) * 100) : 0;
+
+            document.getElementById('statTotal').textContent = total;
+            document.getElementById('statOwned').textContent = ownedCars.length;
+            document.getElementById('statWishlist').textContent = wishlistCars.length;
+            document.getElementById('statOwnedValue').textContent = `HK$${ownedValue.toLocaleString()}`;
+            document.getElementById('statWishlistValue').textContent = `HK$${wishlistValue.toLocaleString()}`;
+            document.getElementById('statPercent').textContent = `${percent}%`;
+            document.getElementById('statProgressBar').style.width = `${percent}%`;
+            document.getElementById('statProgressText').textContent = percent === 100 ? '恭喜晒！全部車款已經儲齊！' : `尚差 ${wishlistCars.length} 部即可達成 100% 收藏！`;
+        }
+
+        function renderBrandFilters() {
+            const container = document.getElementById('brandFilterContainer');
+            if (!container) return;
+            const counts = { '全部': cars.length };
+            cars.forEach(c => {
+                const b = c.brand || '其他';
+                counts[b] = (counts[b] || 0) + 1;
+            });
+            const brandList = ['全部', ...Array.from(new Set([...DEFAULT_BRANDS, ...Object.keys(counts).filter(k => k !== '全部')]))];
+
+            container.innerHTML = brandList.map(brand => {
+                const count = counts[brand] || 0;
+                const isActive = activeBrand === brand;
+                const logo = getBrandLogo(brand);
+                return `
+                    <button
+                        type="button"
+                        onclick="setBrandFilter('${escapeHtml(brand).replace(/'/g, "\\'")}')"
+                        class="shrink-0 flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-bold border transition ${
+                            isActive
+                                ? 'bg-red-600 text-white border-red-500 shadow-lg shadow-red-900/30'
+                                : 'bg-showroom-bg text-slate-300 border-showroom-border hover:border-slate-500'
+                        }"
+                    >
+                        <img src="${logo}" alt="${escapeHtml(brand)}" class="w-4 h-4 rounded-full object-cover">
+                        <span>${escapeHtml(brand)}</span>
+                        <span class="px-1.5 py-0.5 rounded-full text-[10px] ${isActive ? 'bg-white/20 text-white' : 'bg-slate-800 text-slate-400'}">${count}</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function renderGallery() {
+            updateStats();
+            const searchInput = document.getElementById('searchInput');
+            const query = (searchInput ? searchInput.value : '').trim().toLowerCase();
+            const clearBtn = document.getElementById('clearSearchBtn');
+            if (clearBtn) clearBtn.classList.toggle('hidden', !query);
+
+            const sortVal = document.getElementById('sortSelect')?.value || 'newest';
+
+            let filtered = cars.filter(c => {
+                if (activeBrand !== '全部' && c.brand !== activeBrand) return false;
+                if (activeStatus === 'owned' && c.status !== 'owned') return false;
+                if (activeStatus === 'wishlist' && c.status === 'owned') return false;
+                if (activePhotoFilter === 'with' && !c.image) return false;
+                if (activePhotoFilter === 'without' && c.image) return false;
+                if (query) {
+                    const haystack = `${c.brand} ${c.name} ${c.code} ${c.color} ${c.notes}`.toLowerCase();
+                    if (!haystack.includes(query)) return false;
+                }
+                return true;
+            });
+
+            filtered.sort((a, b) => {
+                if (sortVal === 'brand') return (a.brand || '').localeCompare(b.brand || '', 'zh-HK');
+                if (sortVal === 'name') return (a.name || '').localeCompare(b.name || '', 'zh-HK');
+                if (sortVal === 'price_desc') return (Number(b.price) || 0) - (Number(a.price) || 0);
+                if (sortVal === 'price_asc') return (Number(a.price) || 0) - (Number(b.price) || 0);
+                return (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0);
+            });
+
             document.getElementById('showingCount').textContent = filtered.length;
             const hasFilter = activeBrand !== '全部' || activeStatus !== 'all' || activePhotoFilter !== 'all' || !!query;
             document.getElementById('resetFiltersBtn').classList.toggle('hidden', !hasFilter);
@@ -1466,6 +1727,176 @@
                 filterBtn.classList.toggle('border-red-500/60', hasPanelFilter);
                 filterBtn.classList.toggle('bg-red-950/40', hasPanelFilter);
             }
+
+            const grid = document.getElementById('carGrid');
+            const emptyState = document.getElementById('emptyState');
+            const loadMoreContainer = document.getElementById('loadMoreContainer');
+            const loadMoreText = document.getElementById('loadMoreText');
+
+            if (filtered.length === 0) {
+                grid.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                loadMoreContainer.classList.add('hidden');
+                return;
+            }
+            emptyState.classList.add('hidden');
+
+            const slice = filtered.slice(0, visibleCount);
+            const remaining = filtered.length - slice.length;
+            if (remaining > 0) {
+                loadMoreContainer.classList.remove('hidden');
+                loadMoreText.textContent = `顯示更多車模（仲有 ${remaining} 部）`;
+            } else {
+                loadMoreContainer.classList.add('hidden');
+            }
+
+            grid.innerHTML = slice.map(car => {
+                const style = BRAND_STYLES[car.brand] || BRAND_STYLES.default;
+                const isOwned = car.status === 'owned';
+                const safeId = escapeHtml(car.id).replace(/'/g, "\\'");
+                const imgHtml = car.image
+                    ? `<img src="${escapeHtml(car.image)}" alt="${escapeHtml(car.name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onclick="openLightbox('${safeId}')" onerror="this.onerror=null;this.parentElement.innerHTML='<div class=\\'flex flex-col items-center justify-center h-full text-slate-500 gap-1\\'><i class=\\'fa-solid fa-car-side text-3xl opacity-40\\'></i><span class=\\'text-[10px]\\'>圖片未能載入</span></div>';" class="w-full h-full object-cover cursor-zoom-in transition duration-300 group-hover:scale-105">`
+                    : `<div class="flex flex-col items-center justify-center h-full bg-gradient-to-br ${style.bg} ${style.icon} gap-1.5"><i class="fa-solid fa-car-side text-4xl"></i><span class="text-[10px] font-semibold opacity-70">${escapeHtml(car.code || '1:64 MODEL')}</span></div>`;
+
+                return `
+                    <article class="group bg-showroom-card hover:bg-showroom-cardHover border ${isOwned ? 'border-emerald-500/30' : 'border-showroom-border'} rounded-2xl overflow-hidden flex flex-col transition duration-200 hover:-translate-y-0.5 hover:shadow-xl">
+                        <div class="relative aspect-[4/3] car-card-img-wrap overflow-hidden">
+                            ${imgHtml}
+                            <div class="absolute top-2.5 left-2.5">
+                                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border backdrop-blur-md ${style.badge}">${escapeHtml(car.brand)}</span>
+                            </div>
+                            <button
+                                type="button"
+                                onclick="toggleStatus('${safeId}')"
+                                class="absolute top-2.5 right-2.5 text-[10px] font-bold px-2.5 py-1 rounded-full border backdrop-blur-md transition flex items-center gap-1 ${
+                                    isOwned
+                                        ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 hover:bg-emerald-500/30'
+                                        : 'bg-amber-500/20 text-amber-300 border-amber-500/40 hover:bg-amber-500/30'
+                                }"
+                            >
+                                <i class="fa-solid ${isOwned ? 'fa-circle-check' : 'fa-heart'}"></i>
+                                ${isOwned ? '已入手' : '未買'}
+                            </button>
+                            <div class="absolute bottom-2 right-2 flex items-center gap-1.5">
+                                <button type="button" onclick="searchOfficialPhotoById('${safeId}')" title="搜尋官方圖" class="w-7 h-7 rounded-lg bg-black/70 hover:bg-sky-600 text-white text-xs flex items-center justify-center backdrop-blur-sm transition">
+                                    <i class="fa-solid fa-magnifying-glass"></i>
+                                </button>
+                                <button type="button" onclick="triggerQuickImageUpload('${safeId}')" title="上傳相片" class="w-7 h-7 rounded-lg bg-black/70 hover:bg-emerald-600 text-white text-xs flex items-center justify-center backdrop-blur-sm transition">
+                                    <i class="fa-solid fa-camera"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="p-3.5 flex-1 flex flex-col justify-between gap-2.5">
+                            <div class="space-y-1.5">
+                                <h3 class="text-sm font-bold text-white leading-snug line-clamp-2">${escapeHtml(car.name)}</h3>
+                                <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400">
+                                    ${car.code ? `<span class="px-1.5 py-0.5 rounded bg-slate-800/90 text-slate-300 font-mono text-[10px]">${escapeHtml(car.code)}</span>` : ''}
+                                    ${car.color ? `<span class="truncate"><i class="fa-solid fa-palette mr-1 opacity-60"></i>${escapeHtml(car.color)}</span>` : ''}
+                                </div>
+                                ${car.notes ? `<p class="text-[11px] text-slate-400/90 line-clamp-2">${escapeHtml(car.notes)}</p>` : ''}
+                            </div>
+
+                            <div class="pt-2.5 border-t border-showroom-border/80 flex items-center justify-between gap-2">
+                                <span class="text-sm font-extrabold ${car.price > 0 ? 'text-white' : 'text-slate-500'}">
+                                    ${car.price > 0 ? `HK$${Number(car.price).toLocaleString()}` : '未定價'}
+                                </span>
+                                <div class="flex items-center gap-1">
+                                    <button type="button" onclick="openModal('${safeId}')" title="編輯" class="w-7 h-7 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white text-xs flex items-center justify-center transition">
+                                        <i class="fa-solid fa-pen"></i>
+                                    </button>
+                                    <button type="button" onclick="promptDelete('${safeId}')" title="刪除" class="w-7 h-7 rounded-lg hover:bg-red-500/20 text-slate-400 hover:text-red-400 text-xs flex items-center justify-center transition">
+                                        <i class="fa-solid fa-trash"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </article>
+                `;
+            }).join('');
+        }
+
+        // 初始化應用程式
+        (async function initApp() {
+            await loadFromStorage();
+            updateStatusTabUI();
+            updatePhotoTabUI();
+            renderBrandFilters();
+            renderGallery();
+        })();
+    </script>
+
+    <!-- Firebase 雲端帳號與自動同步模組 -->
+    <script type="module">
+        import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+        import {
+            getAuth,
+            onAuthStateChanged,
+            GoogleAuthProvider,
+            signInWithPopup,
+            signInWithEmailAndPassword,
+            createUserWithEmailAndPassword,
+            signOut
+        } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+        import {
+            getFirestore,
+            doc,
+            setDoc,
+            onSnapshot
+        } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+
+        const appId = 'diecast-164-manager';
+        const firebaseConfig = {
+            apiKey: "AIzaSyD4hB0d2zK7L2N0jW6Q1K7P0V5K4R9M3X",
+            authDomain: "minicar-cb062.firebaseapp.com",
+            projectId: "minicar-cb062",
+            storageBucket: "minicar-cb062.firebasestorage.app",
+            messagingSenderId: "123456789012",
+            appId: "1:123456789012:web:abcdef1234567890"
+        };
+
+        let app = null, auth = null, db = null;
+        let currentUser = null;
+        let unsubscribeSnapshot = null;
+        let syncTimer = null;
+
+        function hasValidConfig(cfg) {
+            return cfg && cfg.apiKey && cfg.projectId && !cfg.apiKey.includes('YOUR_');
+        }
+
+        function updateCloudUI(user) {
+            const dot = document.getElementById('syncDot');
+            const text = document.getElementById('cloudAuthText');
+            const signedInView = document.getElementById('cloudSignedInView');
+            const signedOutView = document.getElementById('cloudSignedOutView');
+            if (user) {
+                if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+                if (text) text.textContent = '已同步';
+                if (signedInView) signedInView.classList.remove('hidden');
+                if (signedOutView) signedOutView.classList.add('hidden');
+                const emailEl = document.getElementById('cloudUserEmail');
+                const uidEl = document.getElementById('cloudUserIdText');
+                if (emailEl) emailEl.textContent = user.email || 'Google 帳號';
+                if (uidEl) uidEl.textContent = `UID: ${user.uid}`;
+            } else {
+                if (dot) dot.className = 'w-2 h-2 rounded-full bg-slate-400';
+                if (text) text.textContent = '雲端登入';
+                if (signedInView) signedInView.classList.add('hidden');
+                if (signedOutView) signedOutView.classList.remove('hidden');
+            }
+        }
+
+        function startCloudListener(user) {
+            if (!db || !user) return;
+            if (unsubscribeSnapshot) unsubscribeSnapshot();
+            const userDocRef = doc(db, 'artifacts', appId, 'users', user.uid, 'collection', 'main');
+            unsubscribeSnapshot = onSnapshot(userDocRef, (snap) => {
+                if (snap.exists()) {
+                    const data = snap.data();
+                    if (Array.isArray(data.cars) && data.cars.length > 0) {
+                        applyCarsFromCloud(data.cars);
+                    }
+                }
             }, (err) => console.error('雲端同步監聽失敗:', err));
         }
 
