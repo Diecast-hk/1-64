@@ -126,7 +126,7 @@
     "code": "ARB-MM993",
     "color": "Mastermind 塗裝",
     "price": 0,
-    "status": "owned",
+    "status": "wishlist",
     "notes": "來源：armodel.com.cn/product.html (ARbox 1:64)",
     "image": "https://uc.armodel.com.cn/uploads/attach/2026/11/20261102/cc7ac3fa134b82e9812e987d37c147c3.jpg",
     "createdAt": 1730000303000
@@ -138,7 +138,7 @@
     "code": "74",
     "color": "Apple 塗裝",
     "price": 0,
-    "status": "owned",
+    "status": "wishlist",
     "notes": "來源：armodel.com.cn/product.html (ARbox 1:64)",
     "image": "https://uc.armodel.com.cn/uploads/attach/2026/10/20261014/574cf10da422b573f894f7dbaa8b50fb.jpg",
     "createdAt": 1730000307000
@@ -846,7 +846,7 @@
     "code": "",
     "color": "",
     "price": 0,
-    "status": "owned",
+    "status": "wishlist",
     "notes": "",
     "image": "https://uc.armodel.com.cn/web/uploads/mall1/20260531/fb52945234db7ac6c94806b3ad1f0395.jpg",
     "createdAt": 1798003116760
@@ -870,7 +870,7 @@
     "code": "",
     "color": "GT 銀",
     "price": 0,
-    "status": "owned",
+    "status": "wishlist",
     "notes": "",
     "image": "https://uc.armodel.com.cn/uploads/attach/2026/12/20261201/ef3cd095b985bd36d1b31a7afe5c2235.jpg",
     "createdAt": 1798003116710
@@ -1278,7 +1278,7 @@
     "code": "",
     "color": "Mastermind 塗裝",
     "price": 0,
-    "status": "owned",
+    "status": "wishlist",
     "notes": "",
     "image": "https://uc.armodel.com.cn/uploads/attach/2026/08/20260817/d8cd8d33e4d26a9f69613f1dfa2a6d54.jpg",
     "createdAt": 1798003116781
@@ -1290,7 +1290,7 @@
     "code": "",
     "color": "綠色",
     "price": 0,
-    "status": "owned",
+    "status": "wishlist",
     "notes": "",
     "image": "https://uc.armodel.com.cn/uploads/attach/2026/10/20261020/b94da88d8bea392515b098a75f3feffa.jpg",
     "createdAt": 1798003116782
@@ -1386,7 +1386,7 @@
     "code": "",
     "color": "",
     "price": 0,
-    "status": "owned",
+    "status": "wishlist",
     "notes": "",
     "image": "https://uc.armodel.com.cn/web/uploads/mall1/20260425/6c28d06bac4b3e273240450b00b4a8d5.jpg",
     "createdAt": 1798003116757
@@ -1650,7 +1650,7 @@
     "code": "",
     "color": "",
     "price": 0,
-    "status": "owned",
+    "status": "wishlist",
     "notes": "",
     "image": "https://uc.armodel.com.cn/web/uploads/mall1/20260414/694167b23eed49a7105d0046e8f2f77a.jpg",
     "createdAt": 1798003116753
@@ -1662,7 +1662,7 @@
     "code": "",
     "color": "",
     "price": 0,
-    "status": "owned",
+    "status": "wishlist",
     "notes": "",
     "image": "https://uc.armodel.com.cn/uploads/attach/2026/07/20260729/1a9d22026f333dcbc86ef27f0cc26d40.jpg",
     "createdAt": 1798003116754
