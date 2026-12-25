@@ -1343,9 +1343,6 @@
             renderGallery();
             // 已徹底停用自動從 cars_default.json 補回舊車，確保刪除與覆蓋式匯入 100% 保留
         }
-            // 從雲端載入個人紀錄後，自動檢查並補入 cars_default.json 內的新車
-            mergeNewCarsFromDefault(true);
-        }
 
         function escapeHtml(str) {
             return String(str || '')
