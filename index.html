@@ -560,10 +560,6 @@
                         <i class="fa-brands fa-google text-red-500"></i>
                         <span>使用 Google 帳號登入</span>
                     </button>
-                    <button type="button" onclick="cloudSignInWithFacebook()" class="w-full py-2.5 px-4 rounded-xl text-sm font-bold bg-[#1877F2] hover:bg-[#166fe5] text-white shadow transition flex items-center justify-center gap-2">
-                        <i class="fa-brands fa-facebook text-base"></i>
-                        <span>使用 Facebook 帳號登入</span>
-                    </button>
                     <div class="relative flex items-center py-1">
                         <div class="flex-grow border-t border-showroom-border"></div>
                         <span class="flex-shrink mx-3 text-[10px] text-slate-500 uppercase">或使用 Email</span>
@@ -1749,7 +1745,6 @@
             getAuth,
             onAuthStateChanged,
             GoogleAuthProvider,
-            FacebookAuthProvider,
             signInWithPopup,
             signInWithEmailAndPassword,
             createUserWithEmailAndPassword,
@@ -1852,16 +1847,6 @@
                 showToast('Google 登入成功，已開啟自動雲端同步！', 'success');
             } catch (err) {
                 showToast('Google 登入失敗：' + (err.message || ''), 'error');
-            }
-        };
-
-        window.cloudSignInWithFacebook = async function () {
-            if (!auth) return showToast('尚未設定雲端設定碼 (firebaseConfig)', 'error');
-            try {
-                await signInWithPopup(auth, new FacebookAuthProvider());
-                showToast('Facebook 登入成功，已開啟自動雲端同步！', 'success');
-            } catch (err) {
-                showToast('Facebook 登入失敗：' + (err.message || ''), 'error');
             }
         };
 
