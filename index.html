@@ -1516,15 +1516,15 @@
                 showToast(`已更新「${car.name}」相片！`);
             });
         }
-
-        function openLightbox(id) {
+        function openLightbox(id, imgSrc = '', titleText = '', metaText = '') {
             const car = cars.find(c => c.id === id);
-            if (!car || !car.image) return;
+            const finalSrc = imgSrc || (car && car.image) || '';
+            if (!finalSrc) return;
             const imgEl = document.getElementById('lightboxImg');
             imgEl.src = ''; // 先清空舊圖，避免閃出上一張
-            imgEl.src = car.image;
-            document.getElementById('lightboxTitle').textContent = `${car.brand} - ${car.name}`;
-            document.getElementById('lightboxMeta').textContent = [car.code, car.color, car.price ? `HK$${car.price}` : ''].filter(Boolean).join(' • ');
+            imgEl.src = finalSrc;
+            document.getElementById('lightboxTitle').textContent = titleText || (car ? `${car.brand} - ${car.name}` : '');
+            document.getElementById('lightboxMeta').textContent = metaText || (car ? [car.code, car.color, car.price ? `HK$${car.price}` : ''].filter(Boolean).join(' • ') : '');
             const modal = document.getElementById('lightboxModal');
             modal.classList.remove('hidden');
             modal.classList.add('flex');
@@ -1666,7 +1666,7 @@
 
                 return `
                     <article class="group bg-showroom-card hover:bg-showroom-cardHover border border-showroom-border hover:border-slate-600 rounded-2xl overflow-hidden flex flex-col transition-all duration-200 shadow-lg">
-                        <div class="car-card-img-wrap relative h-44 flex items-center justify-center overflow-hidden ${hasImg ? 'cursor-zoom-in' : ''}" ${hasImg ? `onclick="openLightbox('${car.id}')"` : ''}>
+                        <div class="car-card-img-wrap relative h-44 flex items-center justify-center overflow-hidden ${hasImg ? 'cursor-zoom-in' : ''}" ${hasImg ? `onclick="const i=this.querySelector('img'); openLightbox('${escapeHtml(car.id).replace(/'/g, "\\'")}', i ? i.currentSrc || i.src : '', this.dataset.title, this.dataset.meta)" data-title="${escapeHtml(`${car.brand} - ${car.name}`)}" data-meta="${escapeHtml([car.code, car.color, car.price ? `HK$${car.price}` : ''].filter(Boolean).join(' • '))}"` : ''}>
                             ${hasImg
                                 ? `<img src="${escapeHtml(car.image)}" alt="${escapeHtml(car.name)}" referrerpolicy="no-referrer" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 z-10" onerror="this.remove(); const fb = this.parentElement.querySelector('[data-img-fallback]'); if (fb) fb.classList.remove('hidden');">`
                                 : ''
