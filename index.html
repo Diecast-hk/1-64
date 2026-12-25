@@ -1005,7 +1005,6 @@
             });
             return { list: result, fixedCount };
         }
-        }
 
         function handleImageUpload(event) {
             const file = event.target.files[0];
@@ -1018,23 +1017,36 @@
         }
 
         function showImagePreview(src) {
-        async function loadFromStorage() {
-            try {
-                const raw = localStorage.getItem(STORAGE_KEY);
-                if (raw) {
-                    const parsed = JSON.parse(raw);
-                    if (Array.isArray(parsed) && parsed.length > 0) {
-                        const { list, fixedCount } = ensureUniqueCarIds(parsed);
-                        cars = list;
-                        if (fixedCount > 0) {
-                            console.log(`已自動修復 ${fixedCount} 筆重複 ID`);
-                            saveToStorage();
-                        }
-                        return;
-                    }
-                }
-            } catch (err) {
-                console.error('讀取本機資料失敗：', err);
+            const wrap = document.getElementById('imagePreviewWrap');
+            const img = document.getElementById('imagePreview');
+            if (!wrap || !img) return;
+            img.src = src;
+            wrap.classList.remove('hidden');
+        }
+
+        function previewImageUrl() {
+            const url = document.getElementById('carImageUrl').value.trim();
+            if (url) {
+                uploadedImageData = '';
+                showImagePreview(url);
+            } else {
+                document.getElementById('imagePreviewWrap').classList.add('hidden');
+            }
+        }
+
+        function clearImage() {
+            uploadedImageData = '';
+            document.getElementById('carImageUrl').value = '';
+            document.getElementById('imagePreviewWrap').classList.add('hidden');
+            const fileInput = document.getElementById('carImageFile');
+            if (fileInput) fileInput.value = '';
+        }
+
+        function handleFormSubmit(event) {
+            event.preventDefault();
+            let brand = document.getElementById('carBrandSelect').value;
+            if (brand === '__NEW__') {
+                brand = document.getElementById('carBrandCustom').value.trim() || '其他';
             }
             const id = document.getElementById('carId').value;
             const name = document.getElementById('carName').value.trim();
@@ -1046,11 +1058,11 @@
             const image = uploadedImageData || document.getElementById('carImageUrl').value.trim();
 
             if (id) {
-                const idx = cars.findIndex(c => c.id === id);
+                const idx = cars.findIndex(c => String(c.id) === String(id));
                 if (idx !== -1) cars[idx] = { ...cars[idx], brand, name, code, color, price, status, notes, image };
                 showToast(`已更新「${name}」`);
             } else {
-                cars.unshift({ id: 'car-' + Date.now(), brand, name, code, color, price, status, notes, image, createdAt: Date.now() });
+                cars.unshift({ id: `car-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, brand, name, code, color, price, status, notes, image, createdAt: Date.now() });
                 showToast(`已新增「${name}」到收藏清單！`);
             }
             saveToStorage();
