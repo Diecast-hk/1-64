@@ -1044,8 +1044,12 @@
         function confirmDelete() {
             if (!deleteTargetId) return;
             cars = cars.filter(c => String(c.id) !== String(deleteTargetId));
-            window.__skipNextDefaultMerge = true; // 防止雲端 onSnapshot 又從 cars_default.json 補回剛刪除的車
+            window.__skipNextDefaultMerge = true;
             saveToStorage();
+            // 刪除後立即同步上雲端，唔等 debounce，避免被舊快照覆蓋
+            if (typeof window.syncCarsToCloud === 'function') {
+                window.syncCarsToCloud(false);
+            }
             closeDeleteModal();
             renderBrandFilters();
             renderGallery();
@@ -1337,11 +1341,8 @@
             try { localStorage.setItem(STORAGE_KEY, JSON.stringify(cars)); } catch (e) {}
             renderBrandFilters();
             renderGallery();
-            // 避免剛執行完「覆蓋式匯入」就被舊 cars_default.json 補返舊車
-            if (window.__skipNextDefaultMerge) {
-                window.__skipNextDefaultMerge = false;
-                return;
-            }
+            // 已徹底停用自動從 cars_default.json 補回舊車，確保刪除與覆蓋式匯入 100% 保留
+        }
             // 從雲端載入個人紀錄後，自動檢查並補入 cars_default.json 內的新車
             mergeNewCarsFromDefault(true);
         }
@@ -1736,8 +1737,7 @@
             updatePhotoTabUI();
             renderBrandFilters();
             renderGallery();
-            // 本機載入完成後，自動在背景合併最新 cars_default.json 的新車
-            await mergeNewCarsFromDefault(true);
+            // 已徹底停用啟動時自動合併 cars_default.json，避免已刪除車模自動彈返出嚟
         });
     </script>
 
