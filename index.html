@@ -1025,9 +1025,9 @@
         }
 
         function promptDelete(id) {
-            const car = cars.find(c => c.id === id);
+            const car = cars.find(c => String(c.id) === String(id));
             if (!car) return;
-            deleteTargetId = id;
+            deleteTargetId = String(car.id);
             document.getElementById('deleteCarName').textContent = `「${car.brand} - ${car.name}」刪除後將無法復原。`;
             const modal = document.getElementById('deleteModal');
             modal.classList.remove('hidden');
@@ -1043,7 +1043,8 @@
 
         function confirmDelete() {
             if (!deleteTargetId) return;
-            cars = cars.filter(c => c.id !== deleteTargetId);
+            cars = cars.filter(c => String(c.id) !== String(deleteTargetId));
+            window.__skipNextDefaultMerge = true; // 防止雲端 onSnapshot 又從 cars_default.json 補回剛刪除的車
             saveToStorage();
             closeDeleteModal();
             renderBrandFilters();
