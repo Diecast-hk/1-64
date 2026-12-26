@@ -1916,7 +1916,7 @@
         }
 
         async function loadCloudCars(uid) {
-            // 1. 最高優先：讀取新版自動分包 (diecast-164-hk / diecast_chunks)
+            // 1. 最高優先：讀取新版自動分包 (diecast-164-hk / diecast_chunks) - 改用 Promise.all 並行極速讀取
             try {
                 const metaRef = doc(db, 'artifacts', appId, 'users', uid, 'diecast_chunks', 'meta');
                 const metaSnap = await getDoc(metaRef);
@@ -1924,13 +1924,19 @@
                     const meta = metaSnap.data() || {};
                     const chunkCount = Number(meta.chunkCount) || 0;
                     if (chunkCount > 0) {
-                        const allCars = [];
+                        const chunkPromises = [];
                         for (let i = 0; i < chunkCount; i++) {
-                            const cSnap = await getDoc(doc(db, 'artifacts', appId, 'users', uid, 'diecast_chunks', `chunk_${i}`));
+                            chunkPromises.push(
+                                getDoc(doc(db, 'artifacts', appId, 'users', uid, 'diecast_chunks', `chunk_${i}`))
+                            );
+                        }
+                        const snaps = await Promise.all(chunkPromises);
+                        const allCars = [];
+                        snaps.forEach(cSnap => {
                             if (cSnap.exists() && Array.isArray(cSnap.data().items)) {
                                 allCars.push(...cSnap.data().items);
                             }
-                        }
+                        });
                         if (allCars.length > 0) {
                             console.log(`✅ 從新版分包 ${appId}/diecast_chunks 讀取 ${allCars.length} 部車模`);
                             return { cars: allCars, updatedAt: Number(meta.updatedAt) || 0, chunkCount, isLegacy: false };
@@ -1965,13 +1971,19 @@
                     const mMeta = mMetaSnap.data() || {};
                     const mCount = Number(mMeta.chunkCount) || 0;
                     if (mCount > 0) {
-                        const mCars = [];
+                        const mPromises = [];
                         for (let i = 0; i < mCount; i++) {
-                            const cSnap = await getDoc(doc(db, 'artifacts', 'diecast-164-manager', 'users', uid, 'diecast_chunks', `chunk_${i}`));
+                            mPromises.push(
+                                getDoc(doc(db, 'artifacts', 'diecast-164-manager', 'users', uid, 'diecast_chunks', `chunk_${i}`))
+                            );
+                        }
+                        const mSnaps = await Promise.all(mPromises);
+                        const mCars = [];
+                        mSnaps.forEach(cSnap => {
                             if (cSnap.exists() && Array.isArray(cSnap.data().items)) {
                                 mCars.push(...cSnap.data().items);
                             }
-                        }
+                        });
                         if (mCars.length > 0) {
                             console.log(`✅ 成功從 diecast-164-manager 分包讀回 ${mCars.length} 部車模！`);
                             return { cars: mCars, updatedAt: Number(mMeta.updatedAt) || 0, chunkCount: mCount, isLegacy: true };
@@ -1980,81 +1992,64 @@
                 }
             } catch (e) {}
 
-            const legacyPaths = [
-                ['artifacts', 'diecast-164-manager', 'users', uid, 'collection', 'main'],
-                ['artifacts', appId, 'users', uid, 'collection', 'main'],
-                ['artifacts', 'diecast-164-manager', 'users', uid, 'diecast_data', 'main'],
-                ['artifacts', 'diecast-164-manager', 'users', uid, 'collections', 'main'],
-                ['artifacts', 'diecast-164-manager', 'users', uid, 'data', 'main'],
-                ['artifacts', appId, 'users', uid, 'diecast_data', 'main'],
-                ['artifacts', appId, 'users', uid, 'collections', 'main'],
-                ['artifacts', 'default-app-id', 'users', uid, 'diecast_data', 'main'],
-                ['users', uid, 'collection', 'main'],
-                ['users', uid, 'diecast_data', 'main'],
-                ['users', uid, 'collections', 'main']
-            ];
-
-            for (const pathParts of legacyPaths) {
-                try {
-                    const legacySnap = await getDoc(doc(db, ...pathParts));
-                    if (legacySnap.exists()) {
-                        const data = legacySnap.data() || {};
-                        const legacyCars = Array.isArray(data.cars) ? data.cars : (Array.isArray(data.items) ? data.items : null);
-                        if (legacyCars && legacyCars.length > 0) {
-                            console.log(`✅ 成功從舊版雲端路徑讀回 ${legacyCars.length} 部車模（含已入手紀錄）！`, pathParts.join('/'));
-                            return { cars: legacyCars, updatedAt: Number(data.updatedAt) || 0, chunkCount: 1, isLegacy: true };
-                        }
-                    }
-                } catch (e) {
-                    // 忽略無權限或不存在的舊路徑
-                }
-            }
-
             return null;
         }
 
         function startCloudListener(uid) {
             if (unsubscribeMeta) { unsubscribeMeta(); unsubscribeMeta = null; }
             const metaRef = doc(db, 'artifacts', appId, 'users', uid, 'diecast_chunks', 'meta');
+            const dot = document.getElementById('syncDot');
+            if (dot) dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
 
-            // 登入後即時嘗試載入一次（同時兼容新版分包與舊版單一文件）
+            // 登入後立即強制從雲端讀取一次（不受 localTs 阻擋）
             loadCloudCars(uid).then((result) => {
-                if (!result || !Array.isArray(result.cars) || result.cars.length === 0) return;
-                const localCars = getCarsForCloud();
-                if (result.isLegacy) {
-                    // 保留本地較新的「已入手」狀態，並提示已救回舊紀錄
-                    applyCarsFromCloud(result.cars);
-                    showToast(`已成功從舊雲端救回 ${result.cars.length} 部車模及「已入手」紀錄！`);
-                    // 自動幫你升級寫入新版分包
-                    window.syncCarsToCloud(false);
-                } else if (result.cars.length >= localCars.length || window.__allowCloudShrink) {
-                    applyCarsFromCloud(result.cars);
+                if (!result || !Array.isArray(result.cars) || result.cars.length === 0) {
+                    if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+                    const chunkInfo = document.getElementById('cloudChunkInfoText');
+                    if (chunkInfo) chunkInfo.textContent = '雲端暫無資料（可按上方「立即上傳同步」備份）';
+                    return;
                 }
-            }).catch(err => console.error('初次讀取雲端資料失敗：', err));
+
+                const chunkInfo = document.getElementById('cloudChunkInfoText');
+                if (chunkInfo) chunkInfo.textContent = `雲端已儲存 ${result.cars.length} 部（共 ${result.chunkCount} 包）`;
+
+                // 直接套用雲端最新資料並更新本地時間戳記
+                applyCarsFromCloud(result.cars);
+                try { localStorage.setItem(STORAGE_KEY + '_local_ts', String(result.updatedAt || Date.now())); } catch (e) {}
+                if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+
+                if (result.isLegacy) {
+                    showToast(`已成功從舊雲端救回 ${result.cars.length} 部車模！正在升級為新版分包...`);
+                    window.syncCarsToCloud(false);
+                } else {
+                    showToast(`已從雲端同步 ${result.cars.length} 部車模！`);
+                }
+            }).catch(err => {
+                console.error('初次讀取雲端資料失敗：', err);
+                if (dot) dot.className = 'w-2 h-2 rounded-full bg-red-500';
+                showToast(`讀取雲端失敗：${err.message || '請檢查網絡'}`, 'error');
+            });
 
             unsubscribeMeta = onSnapshot(metaRef, async (snap) => {
                 if (!snap.exists()) return;
                 const meta = snap.data() || {};
                 const cloudUpdatedAt = Number(meta.updatedAt) || 0;
-                const localTs = Number(localStorage.getItem(STORAGE_KEY + '_local_ts')) || 0;
+                const lastAppliedTs = Number(window.__lastAppliedCloudTs) || 0;
 
-                // 本地較新或剛剛匯入時，絕不用舊雲端覆蓋
+                // 避免自己剛上傳完又自己重複下載
+                if (cloudUpdatedAt && cloudUpdatedAt === lastAppliedTs) return;
                 if (window.__justImportedAt && cloudUpdatedAt < window.__justImportedAt) return;
-                if (localTs && cloudUpdatedAt < localTs) return;
 
                 try {
                     const result = await loadCloudCars(uid);
-                    if (!result || !Array.isArray(result.cars)) return;
+                    if (!result || !Array.isArray(result.cars) || result.cars.length === 0) return;
 
+                    window.__lastAppliedCloudTs = cloudUpdatedAt;
                     const chunkInfo = document.getElementById('cloudChunkInfoText');
                     if (chunkInfo) chunkInfo.textContent = `雲端已儲存 ${result.cars.length} 部（共 ${result.chunkCount} 包）`;
 
-                    const localCars = getCarsForCloud();
-                    if (result.cars.length < localCars.length && localCars.length > 0 && !window.__allowCloudShrink) {
-                        showToast(`偵測到雲端只有 ${result.cars.length} 部（本地 ${localCars.length} 部），已保護本地資料！`, 'info');
-                        return;
-                    }
                     applyCarsFromCloud(result.cars);
+                    try { localStorage.setItem(STORAGE_KEY + '_local_ts', String(cloudUpdatedAt)); } catch (e) {}
                 } catch (err) {
                     console.error('讀取雲端分包失敗：', err);
                 }
@@ -2070,19 +2065,28 @@
             }
             try {
                 const list = getCarsForCloud();
+                if (!Array.isArray(list) || list.length === 0) {
+                    if (showSuccessToast) showToast('目前沒有車模資料可上傳', 'error');
+                    return;
+                }
                 const totalChunks = Math.ceil(list.length / CHUNK_SIZE);
                 const nowTs = Date.now();
+                window.__lastAppliedCloudTs = nowTs;
                 const dot = document.getElementById('syncDot');
                 if (dot) dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
 
+                // 並行上傳所有分包（速度更快更穩定）
+                const uploadPromises = [];
                 for (let i = 0; i < totalChunks; i++) {
                     const slice = list.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE);
-                    await setDoc(
-                        doc(db, 'artifacts', appId, 'users', currentUser.uid, 'diecast_chunks', `chunk_${i}`),
-                        { items: slice, index: i, updatedAt: nowTs }
+                    uploadPromises.push(
+                        setDoc(
+                            doc(db, 'artifacts', appId, 'users', currentUser.uid, 'diecast_chunks', `chunk_${i}`),
+                            { items: slice, index: i, updatedAt: nowTs }
+                        )
                     );
-                    console.log(`☁️ 已上傳第 ${i + 1}/${totalChunks} 包（${slice.length} 部）`);
                 }
+                await Promise.all(uploadPromises);
 
                 // 寫入 meta
                 await setDoc(
@@ -2092,18 +2096,20 @@
 
                 // 清理多餘舊分包
                 const colSnap = await getDocs(getUserCollectionRef(currentUser.uid));
+                const deletePromises = [];
                 for (const d of colSnap.docs) {
                     if (d.id.startsWith('chunk_')) {
                         const idx = Number(d.id.replace('chunk_', ''));
-                        if (idx >= totalChunks) await deleteDoc(d.ref);
+                        if (idx >= totalChunks) deletePromises.push(deleteDoc(d.ref));
                     }
                 }
+                if (deletePromises.length > 0) await Promise.all(deletePromises);
 
                 try { localStorage.setItem(STORAGE_KEY + '_local_ts', String(nowTs)); } catch (e) {}
                 const chunkInfo = document.getElementById('cloudChunkInfoText');
                 if (chunkInfo) chunkInfo.textContent = `雲端已儲存 ${list.length} 部（共 ${totalChunks} 包）`;
                 if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
-                if (showSuccessToast) showToast(`已分 ${totalChunks} 包同步 ${list.length} 部車模到雲端！`);
+                if (showSuccessToast) showToast(`已成功分 ${totalChunks} 包同步 ${list.length} 部車模到雲端！`);
             } catch (err) {
                 console.error('上傳雲端失敗：', err);
                 const dot = document.getElementById('syncDot');
