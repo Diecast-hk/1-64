@@ -1912,33 +1912,33 @@
         }
 
         function getUserCollectionRef(uid) {
-            return collection(db, 'artifacts', appId, 'users', uid, 'diecast_chunks');
-        }
-
-        async function loadCloudCars(uid) {
-            const metaRef = doc(db, 'artifacts', appId, 'users', uid, 'diecast_chunks', 'meta');
-            const metaSnap = await getDoc(metaRef);
-
-            // 1. 優先讀取新版自動分包 (diecast_chunks)
-            if (metaSnap.exists()) {
-                const meta = metaSnap.data() || {};
-                const chunkCount = Number(meta.chunkCount) || 0;
-                const updatedAt = Number(meta.updatedAt) || 0;
-                if (chunkCount <= 0) return { cars: [], updatedAt, chunkCount: 0, isLegacy: false };
-
-                const allCars = [];
-                for (let i = 0; i < chunkCount; i++) {
-                    const cSnap = await getDoc(doc(db, 'artifacts', appId, 'users', uid, 'diecast_chunks', `chunk_${i}`));
-                    if (cSnap.exists()) {
-                        const data = cSnap.data();
-                        if (Array.isArray(data.items)) allCars.push(...data.items);
+            // 2. 如果新版未有資料，自動兼容搜尋舊版單一文件及 diecast-164-manager 路徑，無痛救回所有「已入手」紀錄
+            const managerChunksMetaRef = doc(db, 'artifacts', 'diecast-164-manager', 'users', uid, 'diecast_chunks', 'meta');
+            try {
+                const mMetaSnap = await getDoc(managerChunksMetaRef);
+                if (mMetaSnap.exists()) {
+                    const mMeta = mMetaSnap.data() || {};
+                    const mCount = Number(mMeta.chunkCount) || 0;
+                    if (mCount > 0) {
+                        const mCars = [];
+                        for (let i = 0; i < mCount; i++) {
+                            const cSnap = await getDoc(doc(db, 'artifacts', 'diecast-164-manager', 'users', uid, 'diecast_chunks', `chunk_${i}`));
+                            if (cSnap.exists() && Array.isArray(cSnap.data().items)) {
+                                mCars.push(...cSnap.data().items);
+                            }
+                        }
+                        if (mCars.length > 0) {
+                            console.log(`✅ 成功從 diecast-164-manager 分包讀回 ${mCars.length} 部車模！`);
+                            return { cars: mCars, updatedAt: Number(mMeta.updatedAt) || 0, chunkCount: mCount, isLegacy: true };
+                        }
                     }
                 }
-                return { cars: allCars, updatedAt, chunkCount, isLegacy: false };
-            }
+            } catch (e) {}
 
-            // 2. 如果新版未有資料，自動兼容搜尋舊版單一文件路徑，無痛救回所有「已入手」紀錄
             const legacyPaths = [
+                ['artifacts', 'diecast-164-manager', 'users', uid, 'diecast_data', 'main'],
+                ['artifacts', 'diecast-164-manager', 'users', uid, 'collections', 'main'],
+                ['artifacts', 'diecast-164-manager', 'users', uid, 'data', 'main'],
                 ['artifacts', appId, 'users', uid, 'diecast_data', 'main'],
                 ['artifacts', appId, 'users', uid, 'collections', 'main'],
                 ['artifacts', 'default-app-id', 'users', uid, 'diecast_data', 'main'],
