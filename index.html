@@ -1916,23 +1916,7 @@
         }
 
         async function loadCloudCars(uid) {
-            // 0. 最高優先：直接從你確認有紀錄的舊版路徑 diecast-164-manager / collection / main 讀取
-            try {
-                const exactRef = doc(db, 'artifacts', 'diecast-164-manager', 'users', uid, 'collection', 'main');
-                const exactSnap = await getDoc(exactRef);
-                if (exactSnap.exists()) {
-                    const data = exactSnap.data() || {};
-                    const exactCars = Array.isArray(data.cars) ? data.cars : (Array.isArray(data.items) ? data.items : null);
-                    if (exactCars && exactCars.length > 0) {
-                        console.log(`✅ 成功從 diecast-164-manager/collection/main 讀回 ${exactCars.length} 部車模！`);
-                        return { cars: exactCars, updatedAt: Number(data.updatedAt) || 0, chunkCount: 1, isLegacy: true };
-                    }
-                }
-            } catch (e) {
-                console.warn('讀取 diecast-164-manager/collection/main 失敗：', e);
-            }
-
-            // 1. 其次讀取新版自動分包 (diecast-164-hk / diecast_chunks)
+            // 1. 最高優先：讀取新版自動分包 (diecast-164-hk / diecast_chunks)
             try {
                 const metaRef = doc(db, 'artifacts', appId, 'users', uid, 'diecast_chunks', 'meta');
                 const metaSnap = await getDoc(metaRef);
@@ -1948,6 +1932,7 @@
                             }
                         }
                         if (allCars.length > 0) {
+                            console.log(`✅ 從新版分包 ${appId}/diecast_chunks 讀取 ${allCars.length} 部車模`);
                             return { cars: allCars, updatedAt: Number(meta.updatedAt) || 0, chunkCount, isLegacy: false };
                         }
                     }
@@ -1956,7 +1941,23 @@
                 console.warn('讀取新版分包失敗：', e);
             }
 
-            // 2. 如果新版未有資料，自動兼容搜尋舊版單一文件及 diecast-164-manager 路徑，無痛救回所有「已入手」紀錄
+            // 2. 只有當新版完全沒有資料時，才從舊版 diecast-164-manager / collection / main 讀取
+            try {
+                const exactRef = doc(db, 'artifacts', 'diecast-164-manager', 'users', uid, 'collection', 'main');
+                const exactSnap = await getDoc(exactRef);
+                if (exactSnap.exists()) {
+                    const data = exactSnap.data() || {};
+                    const exactCars = Array.isArray(data.cars) ? data.cars : (Array.isArray(data.items) ? data.items : null);
+                    if (exactCars && exactCars.length > 0) {
+                        console.log(`✅ 從舊版 diecast-164-manager/collection/main 讀回 ${exactCars.length} 部車模`);
+                        return { cars: exactCars, updatedAt: Number(data.updatedAt) || 0, chunkCount: 1, isLegacy: true };
+                    }
+                }
+            } catch (e) {
+                console.warn('讀取 diecast-164-manager/collection/main 失敗：', e);
+            }
+
+            // 3. 其他舊版分包備援
             const managerChunksMetaRef = doc(db, 'artifacts', 'diecast-164-manager', 'users', uid, 'diecast_chunks', 'meta');
             try {
                 const mMetaSnap = await getDoc(managerChunksMetaRef);
