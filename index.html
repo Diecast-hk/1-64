@@ -311,7 +311,7 @@
     </main>
 
     <footer class="border-t border-showroom-border py-5 text-center text-xs text-slate-500">
-        <p>1:64 車模收藏管理 Web App • 支援本機儲存 (localStorage)、Excel/CSV/JSON 匯入匯出及 Firebase 雲端同步</p>
+        <p>1:64 車模收藏管理 Web App • 支援本機儲存 (localStorage)、Excel/CSV/JSON 匯入匯出及 Firebase 自動分包雲端同步</p>
     </footer>
 
     <!-- 新增 / 編輯車模 Modal -->
@@ -555,10 +555,11 @@
                 <div id="cloudSignedInView" class="hidden space-y-4">
                     <div class="bg-emerald-950/40 border border-emerald-500/30 rounded-xl p-3.5 space-y-1">
                         <p class="font-bold text-emerald-300 flex items-center gap-1.5">
-                            <i class="fa-solid fa-circle-check"></i> 已連線雲端自動同步
+                            <i class="fa-solid fa-circle-check"></i> 已連線雲端自動分包同步
                         </p>
                         <p id="cloudUserEmail" class="text-slate-200 font-medium break-all"></p>
                         <p id="cloudUserIdText" class="text-[10px] text-slate-400 font-mono break-all"></p>
+                        <p id="cloudChunkInfoText" class="text-[10px] text-emerald-300/80 font-mono"></p>
                     </div>
                     <div class="flex flex-wrap gap-2">
                         <button type="button" onclick="syncCarsToCloud(true)" class="flex-1 py-2.5 px-3 rounded-xl font-bold bg-indigo-600 hover:bg-indigo-500 text-white transition">
@@ -575,7 +576,7 @@
                         尚未偵測到有效的 Firebase 設定碼。
                     </div>
                     <p class="text-slate-300 leading-relaxed">
-                        登入後即可將你的 1:64 車模收藏自動備份至雲端，手機與電腦隨時同步！
+                        登入後即可將你的 1:64 車模收藏自動備份至雲端（支援超過 10,000+ 架自動分包儲存），手機與電腦隨時同步！
                     </p>
                     <button type="button" onclick="cloudSignInWithGoogle()" class="w-full py-2.5 px-4 rounded-xl text-sm font-bold bg-white hover:bg-slate-100 text-slate-900 shadow transition flex items-center justify-center gap-2">
                         <i class="fa-brands fa-google text-red-500"></i>
@@ -1843,11 +1844,11 @@
         });
     </script>
 
-    <!-- Firebase 雲端同步模組 -->
+    <!-- Firebase 雲端同步模組（升級版：自動分包儲存，支援 10,000+ 架無 1MB 上限） -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
         import { getAuth, onAuthStateChanged, signInWithPopup, GoogleAuthProvider, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-        import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+        import { getFirestore, doc, getDoc, setDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
         const firebaseConfig = {
             apiKey: "AIzaSyCHzppIwC8B0AsKC4v-M5A3JVrBpplmR3Q",
@@ -1860,7 +1861,10 @@
         };
 
         const appId = 'diecast-164-hk';
+        const CHUNK_SIZE = 500; // 每包最多 500 架車，遠低於 Firebase 1MB 單一文件上限
         let app = null, auth = null, db = null, currentUser = null, unsubscribeSnapshot = null, syncTimer = null;
+        let isUploading = false;
+        let lastCloudUpdatedAt = 0;
 
         function hasValidConfig(cfg) {
             return cfg && cfg.apiKey && !cfg.apiKey.includes('YOUR_');
@@ -1892,29 +1896,144 @@
             }
         }
 
+        function updateChunkInfoUI(totalCars, chunkCount) {
+            const infoEl = document.getElementById('cloudChunkInfoText');
+            if (infoEl) {
+                infoEl.textContent = `分包狀態：共 ${totalCars} 架車（已分為 ${chunkCount} 包儲存，支援無限擴充）`;
+            }
+        }
+
+        function getMetaDocRef(uid) {
+            return doc(db, 'artifacts', appId, 'users', uid, 'collection', 'meta');
+        }
+
+        function getChunkDocRef(uid, index) {
+            return doc(db, 'artifacts', appId, 'users', uid, 'collection', `chunk_${index}`);
+        }
+
+        function getLegacyMainDocRef(uid) {
+            return doc(db, 'artifacts', appId, 'users', uid, 'collection', 'main');
+        }
+
+        // 從雲端讀齊所有分包
+        async function loadAllChunksFromCloud(uid, chunkCount) {
+            const promises = [];
+            for (let i = 0; i < chunkCount; i++) {
+                promises.push(getDoc(getChunkDocRef(uid, i)));
+            }
+            const snaps = await Promise.all(promises);
+            const allCars = [];
+            snaps.forEach(s => {
+                if (s.exists() && Array.isArray(s.data().cars)) {
+                    allCars.push(...s.data().cars);
+                }
+            });
+            return allCars;
+        }
+
         function startCloudListener(user) {
             if (!db || !user) return;
             if (unsubscribeSnapshot) unsubscribeSnapshot();
-            const userDocRef = doc(db, 'artifacts', appId, 'users', user.uid, 'collection', 'main');
-            unsubscribeSnapshot = onSnapshot(userDocRef, (snap) => {
-                if (snap.exists()) {
-                    const data = snap.data();
-                    if (Array.isArray(data.cars) && data.cars.length > 0) {
-                        applyCarsFromCloud(data.cars);
+
+            // 監聽 meta 文件（紀錄總車數、總分包數、最後更新時間）
+            unsubscribeSnapshot = onSnapshot(getMetaDocRef(user.uid), async (metaSnap) => {
+                if (isUploading) return;
+
+                if (metaSnap.exists()) {
+                    const meta = metaSnap.data();
+                    const chunkCount = Number(meta.chunkCount) || 0;
+                    const updatedAt = Number(meta.updatedAt) || 0;
+
+                    if (updatedAt > 0 && updatedAt === lastCloudUpdatedAt) return;
+                    if (chunkCount > 0) {
+                        const cloudCars = await loadAllChunksFromCloud(user.uid, chunkCount);
+                        if (cloudCars.length > 0) {
+                            lastCloudUpdatedAt = updatedAt;
+                            updateChunkInfoUI(cloudCars.length, chunkCount);
+                            applyCarsFromCloud(cloudCars);
+                        }
                     }
+                    return;
+                }
+
+                // 向下兼容：如果未有 meta 分包，自動讀返舊版單一文件 main
+                try {
+                    const legacySnap = await getDoc(getLegacyMainDocRef(user.uid));
+                    if (legacySnap.exists()) {
+                        const data = legacySnap.data();
+                        if (Array.isArray(data.cars) && data.cars.length > 0) {
+                            updateChunkInfoUI(data.cars.length, 1);
+                            applyCarsFromCloud(data.cars);
+                        }
+                    }
+                } catch (err) {
+                    console.warn('讀取舊版雲端資料失敗:', err);
                 }
             }, (err) => console.error('雲端同步監聽失敗:', err));
         }
 
         window.syncCarsToCloud = async function (showMessage = false) {
             if (!db || !currentUser) return;
+            const dot = document.getElementById('syncDot');
+            if (dot) dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
+            isUploading = true;
+
             try {
-                const userDocRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'collection', 'main');
-                await setDoc(userDocRef, { cars: getCarsForCloud(), updatedAt: Date.now() });
-                if (showMessage) showToast('已同步最新資料到雲端！', 'success');
+                const allCars = getCarsForCloud() || [];
+                const totalCars = allCars.length;
+                const chunkCount = Math.max(1, Math.ceil(totalCars / CHUNK_SIZE));
+                const now = Date.now();
+
+                // 1. 讀取舊 meta 睇之前有幾多包（方便清理多餘舊分包）
+                let prevChunkCount = 0;
+                try {
+                    const oldMetaSnap = await getDoc(getMetaDocRef(currentUser.uid));
+                    if (oldMetaSnap.exists()) {
+                        prevChunkCount = Number(oldMetaSnap.data().chunkCount) || 0;
+                    }
+                } catch (e) {}
+
+                // 2. 逐包上傳（每包最多 500 架車）
+                const writePromises = [];
+                for (let i = 0; i < chunkCount; i++) {
+                    const slice = allCars.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE);
+                    writePromises.push(
+                        setDoc(getChunkDocRef(currentUser.uid, i), {
+                            index: i,
+                            cars: slice,
+                            updatedAt: now
+                        })
+                    );
+                }
+                await Promise.all(writePromises);
+
+                // 3. 更新 meta 文件
+                await setDoc(getMetaDocRef(currentUser.uid), {
+                    totalCars,
+                    chunkCount,
+                    chunkSize: CHUNK_SIZE,
+                    updatedAt: now
+                });
+
+                // 4. 清理不再使用嘅多餘舊分包
+                if (prevChunkCount > chunkCount) {
+                    const delPromises = [];
+                    for (let i = chunkCount; i < prevChunkCount; i++) {
+                        delPromises.push(deleteDoc(getChunkDocRef(currentUser.uid, i)));
+                    }
+                    await Promise.all(delPromises);
+                }
+
+                lastCloudUpdatedAt = now;
+                updateChunkInfoUI(totalCars, chunkCount);
+                if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+                if (showMessage) showToast(`已分包同步 ${totalCars} 架車（共 ${chunkCount} 包）到雲端！`, 'success');
             } catch (err) {
                 console.error('上傳雲端失敗:', err);
-                if (showMessage) showToast('雲端同步失敗，請稍後再試', 'error');
+                if (dot) dot.className = 'w-2 h-2 rounded-full bg-red-500';
+                if (showMessage) showToast('雲端同步失敗：' + (err.message || '請稍後再試'), 'error');
+            } finally {
+                isUploading = false;
             }
         };
 
@@ -1928,7 +2047,7 @@
             if (!auth) return showToast('尚未設定雲端設定碼 (firebaseConfig)', 'error');
             try {
                 await signInWithPopup(auth, new GoogleAuthProvider());
-                showToast('Google 登入成功，已開啟自動雲端同步！', 'success');
+                showToast('Google 登入成功，已開啟自動分包雲端同步！', 'success');
             } catch (err) {
                 showToast('Google 登入失敗：' + (err.message || ''), 'error');
             }
