@@ -1331,6 +1331,10 @@
             try { localStorage.setItem(STORAGE_KEY, JSON.stringify(cars)); } catch (e) {
                 showToast('注意：本地瀏覽器空間已滿，建議清除大圖後再試', 'error');
             }
+            const nowTs = Date.now();
+            window.__justImportedAt = nowTs;
+            try { localStorage.setItem(STORAGE_KEY + '_local_ts', String(nowTs)); } catch (e) {}
+
             activeBrand = '全部';
             renderBrandFilters();
             renderGallery();
@@ -1883,10 +1887,25 @@
                     const meta = metaSnap.data();
                     const chunkCount = Number(meta.chunkCount) || 0;
                     const updatedAt = Number(meta.updatedAt) || 0;
+                    const cloudTotal = Number(meta.totalCars) || 0;
 
-                    // 保護：如果本地剛剛匯入過而且時間比雲端新，絕對唔俾雲端舊資料覆蓋
-                    if (window.__justImportedAt && updatedAt < window.__justImportedAt) {
-                        console.warn('偵測到雲端資料較舊，已略過覆蓋並準備上傳本地新資料');
+                    // 保護 1：從 localStorage 讀取本地最後匯入時間（重新整理都唔會失效！）
+                    let localTs = Number(window.__justImportedAt) || 0;
+                    try {
+                        const savedTs = Number(localStorage.getItem(STORAGE_KEY + '_local_ts')) || 0;
+                        if (savedTs > localTs) localTs = savedTs;
+                    } catch (e) {}
+
+                    if (localTs > 0 && updatedAt < localTs) {
+                        console.warn('偵測到雲端資料比本地舊，已阻擋覆蓋！');
+                        return;
+                    }
+
+                    // 保護 2：如果本地車數多過雲端（例如本地 4000+、雲端得 3000+），禁止靜悄悄覆蓋
+                    const localCount = Array.isArray(getCarsForCloud()) ? getCarsForCloud().length : 0;
+                    if (localCount > 0 && cloudTotal > 0 && cloudTotal < localCount) {
+                        console.warn(`阻擋覆蓋：雲端只有 ${cloudTotal} 架，少於本地 ${localCount} 架！`);
+                        showToast(`偵測到雲端只有 ${cloudTotal} 架（本地有 ${localCount} 架），已自動保護本地資料！請按「立即上傳同步」`, 'info');
                         return;
                     }
 
