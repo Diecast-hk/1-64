@@ -1916,23 +1916,23 @@
         }
 
         async function loadCloudCars(uid) {
-            // 1. 優先讀取新版自動分包 (diecast-164-hk / diecast_chunks)
+            // 0. 最高優先：直接從你確認有紀錄的舊版路徑 diecast-164-manager / collection / main 讀取
             try {
-                const metaRef = doc(db, 'artifacts', appId, 'users', uid, 'diecast_chunks', 'meta');
-                const metaSnap = await getDoc(metaRef);
-                if (metaSnap.exists()) {
-                    const meta = metaSnap.data() || {};
-                    const count = Number(meta.chunkCount) || 0;
-                    if (count > 0) {
-                        const allCars = [];
-                        for (let i = 0; i < count; i++) {
-                            const chunkSnap = await getDoc(doc(db, 'artifacts', appId, 'users', uid, 'diecast_chunks', `chunk_${i}`));
-                            if (chunkSnap.exists() && Array.isArray(chunkSnap.data().items)) {
-                                allCars.push(...chunkSnap.data().items);
-                            }
-                        }
-                        if (allCars.length > 0) {
-                            return { cars: allCars, updatedAt: Number(meta.updatedAt) || 0, chunkCount: count, isLegacy: false };
+                const exactRef = doc(db, 'artifacts', 'diecast-164-manager', 'users', uid, 'collection', 'main');
+                const exactSnap = await getDoc(exactRef);
+                if (exactSnap.exists()) {
+                    const data = exactSnap.data() || {};
+                    const exactCars = Array.isArray(data.cars) ? data.cars : (Array.isArray(data.items) ? data.items : null);
+                    if (exactCars && exactCars.length > 0) {
+                        console.log(`✅ 成功從 diecast-164-manager/collection/main 讀回 ${exactCars.length} 部車模！`);
+                        return { cars: exactCars, updatedAt: Number(data.updatedAt) || 0, chunkCount: 1, isLegacy: true };
+                    }
+                }
+            } catch (e) {
+                console.warn('讀取 diecast-164-manager/collection/main 失敗：', e);
+            }
+
+            // 1. 其次讀取新版自動分包 (diecast-164-hk / diecast_chunks)
                         }
                     }
                 }
@@ -1964,12 +1964,15 @@
             } catch (e) {}
 
             const legacyPaths = [
+                ['artifacts', 'diecast-164-manager', 'users', uid, 'collection', 'main'],
+                ['artifacts', appId, 'users', uid, 'collection', 'main'],
                 ['artifacts', 'diecast-164-manager', 'users', uid, 'diecast_data', 'main'],
                 ['artifacts', 'diecast-164-manager', 'users', uid, 'collections', 'main'],
                 ['artifacts', 'diecast-164-manager', 'users', uid, 'data', 'main'],
                 ['artifacts', appId, 'users', uid, 'diecast_data', 'main'],
                 ['artifacts', appId, 'users', uid, 'collections', 'main'],
                 ['artifacts', 'default-app-id', 'users', uid, 'diecast_data', 'main'],
+                ['users', uid, 'collection', 'main'],
                 ['users', uid, 'diecast_data', 'main'],
                 ['users', uid, 'collections', 'main']
             ];
