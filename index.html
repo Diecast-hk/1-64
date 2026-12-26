@@ -1933,6 +1933,22 @@
             }
 
             // 1. 其次讀取新版自動分包 (diecast-164-hk / diecast_chunks)
+            try {
+                const metaRef = doc(db, 'artifacts', appId, 'users', uid, 'diecast_chunks', 'meta');
+                const metaSnap = await getDoc(metaRef);
+                if (metaSnap.exists()) {
+                    const meta = metaSnap.data() || {};
+                    const chunkCount = Number(meta.chunkCount) || 0;
+                    if (chunkCount > 0) {
+                        const allCars = [];
+                        for (let i = 0; i < chunkCount; i++) {
+                            const cSnap = await getDoc(doc(db, 'artifacts', appId, 'users', uid, 'diecast_chunks', `chunk_${i}`));
+                            if (cSnap.exists() && Array.isArray(cSnap.data().items)) {
+                                allCars.push(...cSnap.data().items);
+                            }
+                        }
+                        if (allCars.length > 0) {
+                            return { cars: allCars, updatedAt: Number(meta.updatedAt) || 0, chunkCount, isLegacy: false };
                         }
                     }
                 }
