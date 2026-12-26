@@ -1739,6 +1739,49 @@
             renderBrandFilters();
             renderGallery();
         });
+
+        // 補回遺漏的輔助函式，確保網頁與雲端同步正常運作
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('toast');
+            const icon = document.getElementById('toastIcon');
+            const msgEl = document.getElementById('toastMessage');
+            if (!toast || !icon || !msgEl) return;
+            msgEl.textContent = message;
+            if (type === 'error') {
+                icon.className = 'fa-solid fa-circle-exclamation text-red-400';
+            } else if (type === 'info') {
+                icon.className = 'fa-solid fa-circle-info text-sky-400';
+            } else {
+                icon.className = 'fa-solid fa-circle-check text-emerald-400';
+            }
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            clearTimeout(window.__toastTimer);
+            window.__toastTimer = setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+
+        function getCarsForCloud() {
+            return Array.isArray(cars) ? cars : [];
+        }
+
+        function applyCarsFromCloud(cloudCars) {
+            if (!Array.isArray(cloudCars)) return;
+            const { list } = ensureUniqueCarIds(cloudCars);
+            cars = list;
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(cars)); } catch (e) {}
+            renderBrandFilters();
+            renderGallery();
+        }
     </script>
 
     <!-- Firebase 雲端同步模組（升級版：自動分包儲存，支援 10,000+ 架無 1MB 上限） -->
