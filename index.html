@@ -1318,130 +1318,27 @@
             if (mode === 'replace') {
                 cars = importedCars;
                 window.__skipNextDefaultMerge = true;
+                window.__justImportedAt = Date.now();
                 showToast(`已覆蓋取代現有車單（共 ${cars.length} 部車模）！`);
             } else {
                 const mergedMap = new Map(cars.map(c => [c.id, c]));
                 importedCars.forEach(item => mergedMap.set(item.id, item));
                 cars = Array.from(mergedMap.values());
+                window.__justImportedAt = Date.now();
                 showToast(`已成功匯入並合併 ${importedCars.length} 部車模（總計 ${cars.length} 部）！`);
             }
 
-            saveToStorage();
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(cars)); } catch (e) {
+                showToast('注意：本地瀏覽器空間已滿，建議清除大圖後再試', 'error');
+            }
             activeBrand = '全部';
             renderBrandFilters();
             renderGallery();
             closeImportModeModal();
-        }
 
-        function openCloudAuthModal() {
-            const modal = document.getElementById('cloudAuthModal');
-            if (!modal) return;
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
-        }
-
-        function closeCloudAuthModal() {
-            const modal = document.getElementById('cloudAuthModal');
-            if (!modal) return;
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
-        }
-
-        function getCarsForCloud() { return cars; }
-
-        function applyCarsFromCloud(cloudCars) {
-            if (!Array.isArray(cloudCars) || cloudCars.length === 0) return;
-            const { list, fixedCount } = ensureUniqueCarIds(cloudCars);
-            cars = list;
-            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(cars)); } catch (e) {}
-            if (fixedCount > 0 && typeof window.__syncCarsToCloudDebounced === 'function') {
-                window.__syncCarsToCloudDebounced();
-            }
-            renderBrandFilters();
-            renderGallery();
-        }
-
-        function escapeHtml(str) {
-            return String(str || '')
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;')
-                .replace(/'/g, '&#039;');
-        }
-
-        function compressImageFile(file, callback) {
-            const reader = new FileReader();
-            reader.onload = function (e) {
-                const img = new Image();
-                img.onload = function () {
-                    const maxW = 800, maxH = 600;
-                    let w = img.width, h = img.height;
-                    if (w > maxW || h > maxH) {
-                        const ratio = Math.min(maxW / w, maxH / h);
-                        w = Math.round(w * ratio);
-                        h = Math.round(h * ratio);
-                    }
-                    const canvas = document.createElement('canvas');
-                    canvas.width = w;
-                    canvas.height = h;
-                    canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-                    callback(canvas.toDataURL('image/jpeg', 0.78));
-                };
-                img.onerror = function () { showToast('讀取圖片失敗', 'error'); };
-                img.src = e.target.result;
-            };
-            reader.readAsDataURL(file);
-        }
-
-        let toastTimer = null;
-        function showToast(message, type = 'success') {
-            const toast = document.getElementById('toast');
-            const msgEl = document.getElementById('toastMessage');
-            const iconEl = document.getElementById('toastIcon');
-            if (!toast || !msgEl || !iconEl) return;
-            msgEl.textContent = message;
-            iconEl.className = type === 'error'
-                ? 'fa-solid fa-circle-xmark text-red-400'
-                : type === 'info'
-                    ? 'fa-solid fa-circle-info text-sky-400'
-                    : 'fa-solid fa-circle-check text-emerald-400';
-            toast.classList.remove('translate-y-20', 'opacity-0');
-            toast.classList.add('translate-y-0', 'opacity-100');
-            clearTimeout(toastTimer);
-            toastTimer = setTimeout(() => {
-                toast.classList.add('translate-y-20', 'opacity-0');
-                toast.classList.remove('translate-y-0', 'opacity-100');
-            }, 2600);
-        }
-
-        function toggleMobileBackupMenu() {
-            const menu = document.getElementById('mobileBackupMenu');
-            if (menu) menu.classList.toggle('hidden');
-        }
-
-        function toggleMobileFilters() {
-            const panel = document.getElementById('filterControlsPanel');
-            const brands = document.getElementById('brandFilterContainer');
-            const icon = document.getElementById('toggleFilterIcon');
-            const text = document.getElementById('toggleFilterText');
-            if (!panel || !brands) return;
-
-            const isHidden = panel.classList.contains('hidden');
-            if (isHidden) {
-                panel.classList.remove('hidden');
-                panel.classList.add('flex');
-                brands.classList.remove('hidden');
-                brands.classList.add('flex');
-                if (icon) icon.classList.add('rotate-180');
-                if (text) text.textContent = '收起';
-            } else {
-                panel.classList.add('hidden');
-                panel.classList.remove('flex');
-                brands.classList.add('hidden');
-                brands.classList.remove('flex');
-                if (icon) icon.classList.remove('rotate-180');
-                if (text) text.textContent = '篩選';
+            // 匯入後立即上傳雲端（唔再等 1.2 秒，避免俾舊雲端覆蓋）
+            if (typeof window.syncCarsToCloud === 'function') {
+                window.syncCarsToCloud(true);
             }
         }
 
@@ -1861,7 +1758,7 @@
         };
 
         const appId = 'diecast-164-hk';
-        const CHUNK_SIZE = 500; // 每包最多 500 架車，遠低於 Firebase 1MB 單一文件上限
+        const CHUNK_SIZE = 200; // 改為每包最多 200 架車，徹底避開 Firebase 1MB 上限
         let app = null, auth = null, db = null, currentUser = null, unsubscribeSnapshot = null, syncTimer = null;
         let isUploading = false;
         let lastCloudUpdatedAt = 0;
@@ -1943,6 +1840,12 @@
                     const meta = metaSnap.data();
                     const chunkCount = Number(meta.chunkCount) || 0;
                     const updatedAt = Number(meta.updatedAt) || 0;
+
+                    // 保護：如果本地剛剛匯入過而且時間比雲端新，絕對唔俾雲端舊資料覆蓋
+                    if (window.__justImportedAt && updatedAt < window.__justImportedAt) {
+                        console.warn('偵測到雲端資料較舊，已略過覆蓋並準備上傳本地新資料');
+                        return;
+                    }
 
                     if (updatedAt > 0 && updatedAt === lastCloudUpdatedAt) return;
                     if (chunkCount > 0) {
