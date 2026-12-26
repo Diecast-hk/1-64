@@ -1918,27 +1918,72 @@
         async function loadCloudCars(uid) {
             const metaRef = doc(db, 'artifacts', appId, 'users', uid, 'diecast_chunks', 'meta');
             const metaSnap = await getDoc(metaRef);
-            if (!metaSnap.exists()) return null;
 
-            const meta = metaSnap.data() || {};
-            const chunkCount = Number(meta.chunkCount) || 0;
-            const updatedAt = Number(meta.updatedAt) || 0;
-            if (chunkCount <= 0) return { cars: [], updatedAt, chunkCount: 0 };
+            // 1. 優先讀取新版自動分包 (diecast_chunks)
+            if (metaSnap.exists()) {
+                const meta = metaSnap.data() || {};
+                const chunkCount = Number(meta.chunkCount) || 0;
+                const updatedAt = Number(meta.updatedAt) || 0;
+                if (chunkCount <= 0) return { cars: [], updatedAt, chunkCount: 0, isLegacy: false };
 
-            const allCars = [];
-            for (let i = 0; i < chunkCount; i++) {
-                const cSnap = await getDoc(doc(db, 'artifacts', appId, 'users', uid, 'diecast_chunks', `chunk_${i}`));
-                if (cSnap.exists()) {
-                    const data = cSnap.data();
-                    if (Array.isArray(data.items)) allCars.push(...data.items);
+                const allCars = [];
+                for (let i = 0; i < chunkCount; i++) {
+                    const cSnap = await getDoc(doc(db, 'artifacts', appId, 'users', uid, 'diecast_chunks', `chunk_${i}`));
+                    if (cSnap.exists()) {
+                        const data = cSnap.data();
+                        if (Array.isArray(data.items)) allCars.push(...data.items);
+                    }
+                }
+                return { cars: allCars, updatedAt, chunkCount, isLegacy: false };
+            }
+
+            // 2. 如果新版未有資料，自動兼容搜尋舊版單一文件路徑，無痛救回所有「已入手」紀錄
+            const legacyPaths = [
+                ['artifacts', appId, 'users', uid, 'diecast_data', 'main'],
+                ['artifacts', appId, 'users', uid, 'collections', 'main'],
+                ['artifacts', 'default-app-id', 'users', uid, 'diecast_data', 'main'],
+                ['users', uid, 'diecast_data', 'main'],
+                ['users', uid, 'collections', 'main']
+            ];
+
+            for (const pathParts of legacyPaths) {
+                try {
+                    const legacySnap = await getDoc(doc(db, ...pathParts));
+                    if (legacySnap.exists()) {
+                        const data = legacySnap.data() || {};
+                        const legacyCars = Array.isArray(data.cars) ? data.cars : (Array.isArray(data.items) ? data.items : null);
+                        if (legacyCars && legacyCars.length > 0) {
+                            console.log(`✅ 成功從舊版雲端路徑讀回 ${legacyCars.length} 部車模（含已入手紀錄）！`, pathParts.join('/'));
+                            return { cars: legacyCars, updatedAt: Number(data.updatedAt) || 0, chunkCount: 1, isLegacy: true };
+                        }
+                    }
+                } catch (e) {
+                    // 忽略無權限或不存在的舊路徑
                 }
             }
-            return { cars: allCars, updatedAt, chunkCount };
+
+            return null;
         }
 
         function startCloudListener(uid) {
             if (unsubscribeMeta) { unsubscribeMeta(); unsubscribeMeta = null; }
             const metaRef = doc(db, 'artifacts', appId, 'users', uid, 'diecast_chunks', 'meta');
+
+            // 登入後即時嘗試載入一次（同時兼容新版分包與舊版單一文件）
+            loadCloudCars(uid).then((result) => {
+                if (!result || !Array.isArray(result.cars) || result.cars.length === 0) return;
+                const localCars = getCarsForCloud();
+                if (result.isLegacy) {
+                    // 保留本地較新的「已入手」狀態，並提示已救回舊紀錄
+                    applyCarsFromCloud(result.cars);
+                    showToast(`已成功從舊雲端救回 ${result.cars.length} 部車模及「已入手」紀錄！`);
+                    // 自動幫你升級寫入新版分包
+                    window.syncCarsToCloud(false);
+                } else if (result.cars.length >= localCars.length || window.__allowCloudShrink) {
+                    applyCarsFromCloud(result.cars);
+                }
+            }).catch(err => console.error('初次讀取雲端資料失敗：', err));
+
             unsubscribeMeta = onSnapshot(metaRef, async (snap) => {
                 if (!snap.exists()) return;
                 const meta = snap.data() || {};
