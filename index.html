@@ -678,7 +678,7 @@
             'Inno64'
         ];
 
-        // 全域狀態變數宣告（修復 ReferenceError 空白畫面）
+        // 全域狀態變數宣告
         let cars = [];
         let activeBrand = '全部';
         let activeStatus = 'all';
@@ -692,7 +692,7 @@
         let currentPhotoSearchQuery = '';
         let uploadedImageData = '';
 
-        // 內置後備預設清單（當無法讀取外部 cars_default.json 時使用）
+        // 內置後備預設清單
         const SAMPLE_CARS = [
             { id: 'sample-1', brand: 'Tomytec (TLV)', name: 'Isuzu Erga 日野巴士 (東武/國際興業塗裝)', code: 'LV-N245a', color: '銀灰 / 綠間', price: 580, status: 'wishlist', image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQxUFiuPg25Ft1v4ltaApr4iO3IaA5TUa7IJxkyli-FyA&s=10', notes: '經典日本路線巴士，細節極高。', createdAt: 1730000001000 },
             { id: 'sample-2', brand: 'Pop Race', name: 'Nissan Skyline GT-R (R32) Pandem', code: 'PR640042', color: '金屬藍 / 寬體', price: 165, status: 'wishlist', image: '', notes: '頭冚可開，引擎室造工唔錯。', createdAt: 1730000002000 },
@@ -703,15 +703,10 @@
             'Tomytec (TLV)': { bg: 'from-amber-600/20 to-orange-900/30', badge: 'bg-amber-500/20 text-amber-300 border-amber-500/40', icon: 'text-amber-400/70' },
             'Pop Race':      { bg: 'from-fuchsia-600/20 to-purple-900/30', badge: 'bg-fuchsia-500/20 text-fuchsia-300 border-fuchsia-500/40', icon: 'text-fuchsia-400/70' },
             'AR Box':        { bg: 'from-cyan-600/20 to-blue-900/30', badge: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40', icon: 'text-cyan-400/70' },
-            'BBR':           { bg: 'from-red-700/25 to-rose-950/40', badge: 'bg-red-500/20 text-red-300 border-red-500/40', icon: 'text-red-400/80' },
-            'Mini GT':       { bg: 'from-emerald-600/20 to-teal-900/30', badge: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40', icon: 'text-emerald-400/70' },
             'Inno64':        { bg: 'from-red-600/20 to-rose-900/30', badge: 'bg-red-500/20 text-red-300 border-red-500/40', icon: 'text-red-400/70' },
-            'Tarmac Works':  { bg: 'from-sky-600/20 to-indigo-900/30', badge: 'bg-sky-500/20 text-sky-300 border-sky-500/40', icon: 'text-sky-400/70' },
-            'Hot Wheels':    { bg: 'from-orange-600/20 to-red-900/30', badge: 'bg-orange-500/20 text-orange-300 border-orange-500/40', icon: 'text-orange-400/70' },
             'default':       { bg: 'from-slate-600/20 to-slate-900/40', badge: 'bg-slate-700/60 text-slate-200 border-slate-600', icon: 'text-slate-400/70' }
         };
 
-        // 品牌專屬 Logo 小圖示（使用 SVG Data URI，確保永不 404 及載入迅速）
         const makeBrandLogoSvg = (text, bg1, bg2, fg = '#ffffff') =>
             `data:image/svg+xml,${encodeURIComponent(
                 `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36">` +
@@ -759,7 +754,9 @@
                 if (raw) {
                     const parsed = JSON.parse(raw);
                     if (Array.isArray(parsed) && parsed.length > 0) {
-                        cars = parsed;
+                        const { list, fixedCount } = ensureUniqueCarIds(parsed);
+                        cars = list;
+                        if (fixedCount > 0) saveToStorage();
                         return;
                     }
                 }
@@ -767,46 +764,24 @@
                 console.error('讀取本機資料失敗：', err);
             }
 
-            // 優先讀取同資料夾嘅 cars_default.json (例如完整 530 架車)
             const externalCars = await fetchDefaultCarsFromFile();
             if (externalCars) {
-                cars = externalCars;
+                const { list } = ensureUniqueCarIds(externalCars);
+                cars = list;
                 saveToStorage();
                 showToast(`已自動從 cars_default.json 載入 ${cars.length} 架車模！`);
                 return;
             }
 
-            // 退回使用內置預設清單
             cars = SAMPLE_CARS.map(c => ({ ...c, status: 'wishlist' }));
             saveToStorage();
-        }
-
-        // 安全合併最新 cars_default.json 內的新車（絕不覆蓋用戶原有 owned 紀錄與備註）
-        async function mergeNewCarsFromDefault(showNotice = true) {
-            const externalCars = await fetchDefaultCarsFromFile();
-            if (!externalCars || externalCars.length === 0) return 0;
-
-            const existingIds = new Set(cars.map(c => String(c.id)));
-            const newItems = externalCars
-                .filter(c => c && c.id && !existingIds.has(String(c.id)))
-                .map(c => ({ ...c, status: 'wishlist' })); // 確保新合併的預設車一律為未買
-
-            if (newItems.length > 0) {
-                cars = [...newItems, ...cars];
-                saveToStorage();
-                renderBrandFilters();
-                renderGallery();
-                if (showNotice) {
-                    showToast(`已自動同步 ${newItems.length} 款最新圖鑑車模！`);
-                }
-            }
-            return newItems.length;
         }
 
         async function resetToDefaultCatalog() {
             const externalCars = await fetchDefaultCarsFromFile();
             if (externalCars) {
-                cars = externalCars;
+                const { list } = ensureUniqueCarIds(externalCars);
+                cars = list;
                 showToast(`已從 cars_default.json 還原 ${cars.length} 架車模！`);
             } else {
                 cars = SAMPLE_CARS.map(c => ({ ...c, status: 'wishlist' }));
@@ -842,12 +817,10 @@
             await resetToDefaultCatalog();
         }
 
-        // 一鍵清除超長 base64 大圖及重複的 AR Box / BBR 車款
         function cleanBase64AndDuplicates() {
             let removedBase64Count = 0;
             let removedDupCount = 0;
 
-            // 1. 清除 base64 圖片字串
             cars.forEach(c => {
                 if (c.image && typeof c.image === 'string' && c.image.startsWith('data:image/')) {
                     c.image = '';
@@ -855,7 +828,6 @@
                 }
             });
 
-            // 2. 合併重複的 AR Box / BBR 車款（保留資料最完整的一筆）
             const seenArMap = new Map();
             const cleanedCars = [];
             const normalizeName = (s) => String(s || '').toLowerCase().replace(/\s+/g, '').replace(/[()（）【】[\]「」]/g, '');
@@ -872,7 +844,6 @@
                     cleanedCars.push(c);
                 } else {
                     const existing = seenArMap.get(key);
-                    // 若新這筆有「已入手」、有圖片網址、或有價錢而舊的沒有，就保留較完整資料
                     const existingScore = (existing.status === 'owned' ? 10 : 0) + (existing.image ? 5 : 0) + (existing.price > 0 ? 2 : 0) + (existing.code ? 1 : 0);
                     const currentScore = (c.status === 'owned' ? 10 : 0) + (c.image ? 5 : 0) + (c.price > 0 ? 2 : 0) + (c.code ? 1 : 0);
                     if (currentScore > existingScore) {
@@ -939,7 +910,7 @@
             const url = document.getElementById('photoSearchUrlInput').value.trim();
             if (!url) return showToast('請先貼上圖片網址', 'error');
             if (photoSearchTargetId) {
-                const car = cars.find(c => c.id === photoSearchTargetId);
+                const car = cars.find(c => String(c.id) === String(photoSearchTargetId));
                 if (car) {
                     car.image = url;
                     saveToStorage();
@@ -956,7 +927,7 @@
         }
 
         function searchOfficialPhotoById(id) {
-            const car = cars.find(c => c.id === id);
+            const car = cars.find(c => String(c.id) === String(id));
             if (!car) return;
             openOfficialPhotoSearch(car.brand, car.code, car.name, car.id);
         }
@@ -982,7 +953,6 @@
             }
         }
 
-        // 自動修復重複或空白的 ID，避免點擊「已入手 / 搜尋官方圖」時全部指向同一部車
         function ensureUniqueCarIds(list) {
             if (!Array.isArray(list)) return { list: [], fixedCount: 0 };
             const seen = new Set();
@@ -1088,7 +1058,6 @@
             cars = cars.filter(c => String(c.id) !== String(deleteTargetId));
             window.__skipNextDefaultMerge = true;
             saveToStorage();
-            // 刪除後立即同步上雲端，唔等 debounce，避免被舊快照覆蓋
             if (typeof window.syncCarsToCloud === 'function') {
                 window.syncCarsToCloud(false);
             }
@@ -1232,7 +1201,6 @@
         function normalizeImportedCars(rows) {
             const existingMap = new Map(cars.map(c => [c.id, c]));
             const seenImportIds = new Set();
-            // 清理 Excel/CSV 常見的隱藏空格與 BOM 字元 (\uFEFF, \u00A0)
             const cleanKey = (k) => String(k || '').replace(/[\uFEFF\u00A0\s]+/g, '').trim();
             const getField = (row, keys) => {
                 for (const rawKey of Object.keys(row)) {
@@ -1262,7 +1230,7 @@
                 const image = rawImg === '[本機上傳圖片]' ? (existing?.image || '') : rawImg;
                 return {
                     id,
-                    brand: String(getField(r, ['品牌', 'brand']) ?? existing?.brand ?? 'Mini GT').trim(),
+                    brand: String(getField(r, ['品牌', 'brand']) ?? existing?.brand ?? 'Tomytec (TLV)').trim(),
                     name: String(getField(r, ['車款名稱', 'name']) ?? existing?.name ?? '未命名車模').trim(),
                     code: String(getField(r, ['編號/系列', 'code']) ?? existing?.code ?? '').trim(),
                     color: String(getField(r, ['顏色/塗裝', 'color']) ?? existing?.color ?? '').trim(),
@@ -1289,7 +1257,6 @@
                         if (!Array.isArray(parsed)) throw new Error('JSON 必須為陣列');
                         importedCars = normalizeImportedCars(parsed);
                     } else if (ext === 'csv' && typeof XLSX !== 'undefined') {
-                        // CSV 強制以 UTF-8 字串方式讀取，避免繁體中文「已入手」變亂碼
                         const wb = XLSX.read(e.target.result, { type: 'string' });
                         const ws = wb.Sheets[wb.SheetNames[0]];
                         const rows = XLSX.utils.sheet_to_json(ws, { defval: '' });
@@ -1306,7 +1273,6 @@
 
                     if (importedCars.length === 0) throw new Error('找不到有效車模資料');
 
-                    // 暫存已解析的車模資料，彈出選擇視窗（覆蓋 vs 合併）
                     window.__pendingImportedCars = importedCars;
                     const summaryEl = document.getElementById('importModeSummary');
                     if (summaryEl) {
@@ -1392,7 +1358,6 @@
             }
             renderBrandFilters();
             renderGallery();
-            // 已徹底停用自動從 cars_default.json 補回舊車，確保刪除與覆蓋式匯入 100% 保留
         }
 
         function escapeHtml(str) {
@@ -1454,7 +1419,6 @@
             if (menu) menu.classList.toggle('hidden');
         }
 
-        // 手機版篩選列收納 / 展開切換
         function toggleMobileFilters() {
             const panel = document.getElementById('filterControlsPanel');
             const brands = document.getElementById('brandFilterContainer');
@@ -1674,7 +1638,6 @@
             document.getElementById('statOwnedValue').textContent = `HK$${ownedValue.toLocaleString()}`;
             document.getElementById('statWishlistValue').textContent = `HK$${wishlistValue.toLocaleString()}`;
 
-            // 動態產生各品牌入手進度項目表
             const breakdownEl = document.getElementById('statBrandBreakdown');
             if (breakdownEl) {
                 const brandMap = new Map();
@@ -1715,6 +1678,217 @@
                         `;
                     }).join('');
                 }
+            }
+        }
+
+        function renderBrandFilters() {
+            const container = document.getElementById('brandFilterContainer');
+            if (!container) return;
+            const counts = { '全部': cars.length };
+            DEFAULT_BRANDS.forEach(b => { counts[b] = 0; });
+            cars.forEach(c => {
+                const b = c.brand || '其他';
+                counts[b] = (counts[b] || 0) + 1;
+            });
+
+            const allBrands = ['全部', ...Array.from(new Set([...DEFAULT_BRANDS, ...cars.map(c => c.brand).filter(Boolean)]))];
+            container.innerHTML = allBrands.map(brand => {
+                const isActive = brand === activeBrand;
+                const count = counts[brand] || 0;
+                const safeBrand = escapeHtml(brand).replace(/'/g, "\\'");
+                return `
+                    <button type="button" onclick="setBrandFilter('${safeBrand}')" class="shrink-0 flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${
+                        isActive
+                            ? 'bg-red-600/20 text-white border-red-500 shadow shadow-red-900/30'
+                            : 'bg-showroom-bg text-slate-300 border-showroom-border hover:border-slate-500 hover:text-white'
+                    }">
+                        <img src="${getBrandLogo(brand)}" alt="${escapeHtml(brand)}" class="w-4 h-4 rounded">
+                        <span>${escapeHtml(brand)}</span>
+                        <span class="px-1.5 py-0.5 rounded-md text-[10px] font-mono ${isActive ? 'bg-red-500/30 text-red-100' : 'bg-slate-800 text-slate-400'}">${count}</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function renderGallery() {
+            updateStats();
+
+            const grid = document.getElementById('carGrid');
+            const emptyState = document.getElementById('emptyState');
+            const loadMoreContainer = document.getElementById('loadMoreContainer');
+            const loadMoreText = document.getElementById('loadMoreText');
+            const searchInput = document.getElementById('searchInput');
+            const clearSearchBtn = document.getElementById('clearSearchBtn');
+            const showingCountEl = document.getElementById('showingCount');
+            const activeFilterTextEl = document.getElementById('activeFilterText');
+            const resetFiltersBtn = document.getElementById('resetFiltersBtn');
+            const sortSelect = document.getElementById('sortSelect');
+
+            const query = (searchInput?.value || '').trim().toLowerCase();
+            if (clearSearchBtn) clearSearchBtn.classList.toggle('hidden', !query);
+
+            let filtered = cars.filter(car => {
+                if (activeBrand !== '全部' && car.brand !== activeBrand) return false;
+                if (activeStatus === 'owned' && car.status !== 'owned') return false;
+                if (activeStatus === 'wishlist' && car.status === 'owned') return false;
+                if (activePhotoFilter === 'with' && !car.image) return false;
+                if (activePhotoFilter === 'without' && car.image) return false;
+                if (query) {
+                    const haystack = [car.brand, car.name, car.code, car.color, car.notes].join(' ').toLowerCase();
+                    if (!haystack.includes(query)) return false;
+                }
+                return true;
+            });
+
+            const sortBy = sortSelect?.value || 'newest';
+            filtered.sort((a, b) => {
+                if (sortBy === 'brand') return String(a.brand || '').localeCompare(String(b.brand || ''));
+                if (sortBy === 'name') return String(a.name || '').localeCompare(String(b.name || ''));
+                if (sortBy === 'price_desc') return (Number(b.price) || 0) - (Number(a.price) || 0);
+                if (sortBy === 'price_asc') return (Number(a.price) || 0) - (Number(b.price) || 0);
+                return (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0);
+            });
+
+            if (showingCountEl) showingCountEl.textContent = filtered.length;
+            const hasActiveFilter = query || activeBrand !== '全部' || activeStatus !== 'all' || activePhotoFilter !== 'all';
+            if (activeFilterTextEl) activeFilterTextEl.textContent = hasActiveFilter ? '（已套用篩選條件）' : '';
+            if (resetFiltersBtn) resetFiltersBtn.classList.toggle('hidden', !hasActiveFilter);
+
+            if (filtered.length === 0) {
+                grid.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                loadMoreContainer.classList.add('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            const toShow = filtered.slice(0, visibleCount);
+            grid.innerHTML = toShow.map(car => {
+                const style = BRAND_STYLES[car.brand] || BRAND_STYLES.default;
+                const isOwned = car.status === 'owned';
+                const safeId = escapeHtml(car.id).replace(/'/g, "\\'");
+                const priceText = Number(car.price) > 0 ? `HK$${Number(car.price).toLocaleString()}` : '未定價';
+
+                return `
+                    <article class="group bg-showroom-card hover:bg-showroom-cardHover border border-showroom-border hover:border-slate-500 rounded-xl sm:rounded-2xl overflow-hidden flex flex-col transition-all duration-200 shadow-lg shadow-black/20">
+                        <div class="relative aspect-[4/3] car-card-img-wrap overflow-hidden flex items-center justify-center">
+                            ${car.image ? `
+                                <img src="${escapeHtml(car.image)}" alt="${escapeHtml(car.name)}" loading="lazy" referrerpolicy="no-referrer" onclick="openLightbox('${safeId}')" class="w-full h-full object-contain cursor-zoom-in transition-transform duration-300 group-hover:scale-105">
+                            ` : `
+                                <div class="w-full h-full bg-gradient-to-br ${style.bg} flex flex-col items-center justify-center gap-1.5 p-2 text-center">
+                                    <i class="fa-solid fa-car-side text-2xl sm:text-3xl ${style.icon}"></i>
+                                    <span class="text-[10px] font-medium text-slate-400">未有圖片</span>
+                                </div>
+                            `}
+                            <span class="absolute top-1.5 left-1.5 sm:top-2 sm:left-2 text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full border backdrop-blur-md ${style.badge} max-w-[60%] truncate">
+                                ${escapeHtml(car.brand)}
+                            </span>
+                            <button type="button" onclick="toggleStatus('${safeId}')" class="absolute top-1.5 right-1.5 sm:top-2 sm:right-2 text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded-full border backdrop-blur-md transition active:scale-95 ${
+                                isOwned
+                                    ? 'bg-emerald-500/90 border-emerald-300/60 text-white shadow'
+                                    : 'bg-black/65 border-amber-400/50 text-amber-300 hover:bg-amber-500/25'
+                            }">
+                                <i class="fa-solid ${isOwned ? 'fa-check' : 'fa-heart'} mr-0.5"></i>${isOwned ? '已入手' : '未買'}
+                            </button>
+                            <div class="absolute bottom-1.5 right-1.5 sm:bottom-2 sm:right-2 flex items-center gap-1">
+                                <button type="button" onclick="searchOfficialPhotoById('${safeId}')" title="搜尋官方圖" class="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-black/70 hover:bg-sky-600 text-slate-200 hover:text-white border border-white/15 flex items-center justify-center text-[10px] sm:text-xs transition">
+                                    <i class="fa-solid fa-magnifying-glass"></i>
+                                </button>
+                                <button type="button" onclick="triggerQuickImageUpload('${safeId}')" title="快速上傳相片" class="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-black/70 hover:bg-emerald-600 text-slate-200 hover:text-white border border-white/15 flex items-center justify-center text-[10px] sm:text-xs transition">
+                                    <i class="fa-solid fa-camera"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="p-2.5 sm:p-3.5 flex-1 flex flex-col gap-1.5 sm:gap-2">
+                            <h3 class="font-bold text-xs sm:text-sm text-white leading-snug line-clamp-2" title="${escapeHtml(car.name)}">
+                                ${escapeHtml(car.name)}
+                            </h3>
+                            <div class="flex flex-wrap items-center gap-1">
+                                ${car.code ? `<span class="text-[9px] sm:text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">${escapeHtml(car.code)}</span>` : ''}
+                                ${car.color ? `<span class="text-[9px] sm:text-[10px] px-1.5 py-0.5 rounded bg-slate-800/70 text-slate-400 truncate max-w-full">${escapeHtml(car.color)}</span>` : ''}
+                            </div>
+                            <div class="mt-auto pt-1.5 sm:pt-2 border-t border-showroom-border/80 flex items-center justify-between gap-1">
+                                <span class="text-xs sm:text-sm font-extrabold ${Number(car.price) > 0 ? 'text-slate-100' : 'text-slate-500'} truncate">${priceText}</span>
+                                <div class="flex items-center gap-0.5 shrink-0">
+                                    <button type="button" onclick="openModal('${safeId}')" title="編輯" class="w-6 h-6 sm:w-7 sm:h-7 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-sky-400 flex items-center justify-center text-[11px] sm:text-xs transition">
+                                        <i class="fa-solid fa-pen"></i>
+                                    </button>
+                                    <button type="button" onclick="promptDelete('${safeId}')" title="刪除" class="w-6 h-6 sm:w-7 sm:h-7 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-red-400 flex items-center justify-center text-[11px] sm:text-xs transition">
+                                        <i class="fa-solid fa-trash"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </article>
+                `;
+            }).join('');
+
+            const remaining = filtered.length - toShow.length;
+            if (remaining > 0) {
+                loadMoreContainer.classList.remove('hidden');
+                loadMoreText.textContent = `顯示更多車模（尚餘 ${remaining} 部）`;
+            } else {
+                loadMoreContainer.classList.add('hidden');
+            }
+        }
+
+        // 啟動應用程式
+        window.addEventListener('DOMContentLoaded', async () => {
+            updateStatusTabUI();
+            updatePhotoTabUI();
+            await loadFromStorage();
+            renderBrandFilters();
+            renderGallery();
+        });
+    </script>
+
+    <!-- Firebase 雲端同步模組 -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+        import { getAuth, onAuthStateChanged, signInWithPopup, GoogleAuthProvider, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+        import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyCHzppIwC8B0AsKC4v-M5A3JVrBpplmR3Q",
+            authDomain: "minicar-cb062.firebaseapp.com",
+            projectId: "minicar-cb062",
+            storageBucket: "minicar-cb062.firebasestorage.app",
+            messagingSenderId: "213403721769",
+            appId: "1:213403721769:web:eeb4318ffc0855c6a23c38",
+            measurementId: "G-CVCRV8ZEQ6"
+        };
+
+        const appId = 'diecast-164-hk';
+        let app = null, auth = null, db = null, currentUser = null, unsubscribeSnapshot = null, syncTimer = null;
+
+        function hasValidConfig(cfg) {
+            return cfg && cfg.apiKey && !cfg.apiKey.includes('YOUR_');
+        }
+
+        function updateCloudUI(user) {
+            const dot = document.getElementById('syncDot');
+            const text = document.getElementById('cloudAuthText');
+            const signedInView = document.getElementById('cloudSignedInView');
+            const signedOutView = document.getElementById('cloudSignedOutView');
+            const emailEl = document.getElementById('cloudUserEmail');
+            const uidEl = document.getElementById('cloudUserIdText');
+            const configNotice = document.getElementById('cloudConfigNotice');
+
+            if (configNotice) configNotice.classList.toggle('hidden', hasValidConfig(firebaseConfig));
+
+            if (user) {
+                if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+                if (text) text.textContent = '已同步';
+                if (signedInView) signedInView.classList.remove('hidden');
+                if (signedOutView) signedOutView.classList.add('hidden');
+                if (emailEl) emailEl.textContent = user.email || 'Google 用戶';
+                if (uidEl) uidEl.textContent = `UID: ${user.uid}`;
+            } else {
+                if (dot) dot.className = 'w-2 h-2 rounded-full bg-slate-400';
+                if (text) text.textContent = '雲端登入';
+                if (signedInView) signedInView.classList.add('hidden');
+                if (signedOutView) signedOutView.classList.remove('hidden');
             }
         }
 
