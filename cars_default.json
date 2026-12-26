@@ -67,7 +67,7 @@
     "id": "pr-sheet-21",
     "brand": "Pop Race",
     "name": "Mazda RX7 FD3S Re-Amemiya VNDX 2026 Exclusive",
-    "status": "owned",
+    "status": "wishlist",
     "notes": "由 Excel 匯入",
     "code": ""
   },
@@ -127,13 +127,13 @@
     "createdAt": 1730000303000,
     "brand": "AR Box",
     "price": 0,
-    "status": "owned",
+    "status": "wishlist",
     "image": "https://uc.armodel.com.cn/uploads/attach/2026/11/20261102/cc7ac3fa134b82e9812e987d37c147c3.jpg",
     "color": "Mastermind 塗裝"
   },
   {
     "brand": "AR Box",
-    "status": "owned",
+    "status": "wishlist",
     "notes": "來源：armodel.com.cn/product.html (ARbox 1:64)",
     "color": "Apple 塗裝",
     "image": "https://uc.armodel.com.cn/uploads/attach/2026/10/20261014/574cf10da422b573f894f7dbaa8b50fb.jpg",
@@ -414,7 +414,7 @@
     "name": "保時捷 911 （F-Model）珐琅蓝 1/64",
     "brand": "AR Box",
     "price": 0,
-    "status": "owned",
+    "status": "wishlist",
     "image": "https://uc.armodel.com.cn/web/uploads/mall1/20260531/fb52945234db7ac6c94806b3ad1f0395.jpg",
     "color": "",
     "createdAt": 1798003116760
@@ -433,7 +433,7 @@
   },
   {
     "brand": "AR Box",
-    "status": "owned",
+    "status": "wishlist",
     "notes": "",
     "color": "GT 銀",
     "createdAt": 1798003116710,
@@ -843,7 +843,7 @@
     "id": "imp-1798003116356-425",
     "image": "https://uc.armodel.com.cn/uploads/attach/2026/08/20260817/d8cd8d33e4d26a9f69613f1dfa2a6d54.jpg",
     "color": "Mastermind 塗裝",
-    "status": "owned",
+    "status": "wishlist",
     "price": 0,
     "createdAt": 1798003116781,
     "code": "",
@@ -852,7 +852,7 @@
     "notes": ""
   },
   {
-    "status": "owned",
+    "status": "wishlist",
     "createdAt": 1798003116782,
     "brand": "AR Box",
     "notes": "",
@@ -949,7 +949,7 @@
   },
   {
     "brand": "AR Box",
-    "status": "owned",
+    "status": "wishlist",
     "id": "imp-1798003116355-402",
     "notes": "",
     "color": "",
@@ -1220,14 +1220,14 @@
     "color": "",
     "id": "imp-1798003116355-398",
     "notes": "",
-    "status": "owned",
+    "status": "wishlist",
     "brand": "AR Box"
   },
   {
     "color": "",
     "id": "imp-1798003116355-399",
     "image": "https://uc.armodel.com.cn/uploads/attach/2026/07/20260729/1a9d22026f333dcbc86ef27f0cc26d40.jpg",
-    "status": "owned",
+    "status": "wishlist",
     "price": 0,
     "brand": "AR Box",
     "code": "",
@@ -3141,7 +3141,7 @@
     "image": "https://makeshop-multi-images.akamaized.net/poprace/itemimages/000000000456_8FJXIXV.jpg",
     "notes": "",
     "brand": "Pop Race",
-    "status": "owned"
+    "status": "wishlist"
   },
   {
     "notes": "",
@@ -3894,7 +3894,7 @@
     "price": 0,
     "createdAt": 1798167945352,
     "brand": "Pop Race",
-    "status": "owned",
+    "status": "wishlist",
     "code": "",
     "name": "POP RACE x Enigma 1/64 MAZDA RX7 (FD3S) BLUE / WHITE マツダ RX-7 （FD3S） ブルー/ホワイト",
     "notes": ""
@@ -5996,7 +5996,7 @@
     "name": "1/64 PAGANI ZONDA R パガーニ  ゾンダ R 《予約2026年6月以降》",
     "brand": "Pop Race",
     "code": "",
-    "status": "owned",
+    "status": "wishlist",
     "notes": ""
   },
   {
@@ -8295,7 +8295,7 @@
     "id": "car-u-1798212643584-727-ckjd",
     "code": "LV-86h",
     "notes": "",
-    "status": "owned",
+    "status": "wishlist",
     "name": "LV-86h ポルシェ911S（赤）67年式",
     "createdAt": 1798167945352,
     "brand": "Tomytec (TLV)",
@@ -8312,7 +8312,7 @@
     "code": "LV-110c",
     "name": "LV-110c ポルシェ911（水色）65年式",
     "brand": "Tomytec (TLV)",
-    "status": "owned",
+    "status": "wishlist",
     "notes": ""
   },
   {
@@ -8570,7 +8570,7 @@
   {
     "id": "car-u-1798212643584-750-91pn",
     "createdAt": 1798167945352,
-    "status": "owned",
+    "status": "wishlist",
     "notes": "",
     "code": "LV-200c",
     "brand": "Tomytec (TLV)",
@@ -9045,13 +9045,13 @@
     "createdAt": 1798167945352,
     "notes": "",
     "brand": "Tomytec (TLV)",
-    "status": "owned"
+    "status": "wishlist"
   },
   {
     "brand": "Tomytec (TLV)",
     "notes": "",
     "name": "LV-199c ホンダ S600 オープントップ（黒）",
-    "status": "owned",
+    "status": "wishlist",
     "image": "https://minicar.tomytec.co.jp/common/api/image.php?jancode=4543736324935&num=1",
     "color": "",
     "id": "car-u-1798212643584-790-d1c5",
@@ -9150,7 +9150,7 @@
     "image": "https://minicar.tomytec.co.jp/common/api/image.php?jancode=4543736320159&num=1",
     "price": 0,
     "brand": "Tomytec (TLV)",
-    "status": "owned",
+    "status": "wishlist",
     "code": "LV-199b",
     "name": "LV-199b ホンダ S600 クローズドトップ（赤）",
     "notes": ""
@@ -9163,7 +9163,7 @@
     "id": "car-u-1798212643584-799-61r4",
     "price": 0,
     "createdAt": 1798167945352,
-    "status": "owned",
+    "status": "wishlist",
     "image": "https://minicar.tomytec.co.jp/common/api/image.php?jancode=4543736320142&num=1",
     "color": ""
   },
@@ -9438,7 +9438,7 @@
     "code": "LV-86f",
     "id": "car-u-1798212643584-822-fw4u",
     "name": "LV-86f ポルシェ911（黄色）",
-    "status": "owned",
+    "status": "wishlist",
     "image": "https://minicar.tomytec.co.jp/common/api/image.php?jancode=4543736312529&num=1",
     "notes": "",
     "brand": "Tomytec (TLV)"
@@ -9449,7 +9449,7 @@
     "name": "LV-86g ポルシェ911S（マルーン）",
     "code": "LV-86g",
     "image": "https://minicar.tomytec.co.jp/common/api/image.php?jancode=4543736312536&num=1",
-    "status": "owned",
+    "status": "wishlist",
     "createdAt": 1798167945352,
     "notes": "",
     "brand": "Tomytec (TLV)",
@@ -10376,7 +10376,7 @@
     "notes": "",
     "createdAt": 1798167945352,
     "id": "car-u-1798212643584-900-bjq5",
-    "status": "owned",
+    "status": "wishlist",
     "brand": "Tomytec (TLV)"
   },
   {
@@ -11733,7 +11733,7 @@
     "id": "car-u-1798212643584-1013-cpj8",
     "createdAt": 1798167945352,
     "brand": "Tomytec (TLV)",
-    "status": "owned"
+    "status": "wishlist"
   },
   {
     "price": 0,
@@ -12169,7 +12169,7 @@
   },
   {
     "notes": "",
-    "status": "owned",
+    "status": "wishlist",
     "brand": "Tomytec (TLV)",
     "name": "LV-94a 日産セドリック スペシャル6 1965年式（黒）",
     "code": "LV-94a",
@@ -12219,7 +12219,7 @@
     "notes": "",
     "code": "LV-86b",
     "name": "LV-86b ポルシェ911S（黄）1968年式",
-    "status": "owned",
+    "status": "wishlist",
     "id": "car-u-1798212643584-1054-7lc5",
     "createdAt": 1798167945352,
     "brand": "Tomytec (TLV)",
@@ -12236,7 +12236,7 @@
     "color": "",
     "notes": "",
     "id": "car-u-1798212643584-1055-1p5x",
-    "status": "owned",
+    "status": "wishlist",
     "brand": "Tomytec (TLV)"
   },
   {
@@ -12340,7 +12340,7 @@
     "name": "LV-86a ポルシェ911S（銀）",
     "code": "LV-86a",
     "image": "https://minicar.tomytec.co.jp/common/api/image.php?jancode=4543736222477&num=1",
-    "status": "owned",
+    "status": "wishlist",
     "color": "",
     "notes": "",
     "id": "car-u-1798212643584-1064-4jce",
@@ -15855,7 +15855,7 @@
     "color": "",
     "image": "https://minicar.tomytec.co.jp/common/api/image.php?jancode=4543736337850&num=1",
     "id": "car-u-1798212643584-1357-m63t",
-    "status": "owned",
+    "status": "wishlist",
     "price": 0,
     "createdAt": 1798167945352,
     "brand": "Tomytec (TLV)",
@@ -15866,7 +15866,7 @@
   {
     "notes": "",
     "name": "LV-N360a レクサス LFA（白）",
-    "status": "owned",
+    "status": "wishlist",
     "code": "LV-N360a",
     "brand": "Tomytec (TLV)",
     "id": "car-u-1798212643584-1358-rst6",
@@ -16387,7 +16387,7 @@
     "createdAt": 1798167945352,
     "brand": "Tomytec (TLV)",
     "code": "LV-N349a",
-    "status": "owned",
+    "status": "wishlist",
     "name": "LV-N349a 三菱 ランサー GSRエボリューション IX MR（グレー）2006年式",
     "notes": ""
   },
@@ -18062,7 +18062,7 @@
   {
     "notes": "",
     "name": "LV-N281d スバル インプレッサ ピュアスポーツワゴン WRX STi Ver.V（黒）98年式",
-    "status": "owned",
+    "status": "wishlist",
     "code": "LV-N281d",
     "brand": "Tomytec (TLV)",
     "id": "car-u-1798212643584-1541-mo41",
@@ -18077,7 +18077,7 @@
     "color": "",
     "image": "https://minicar.tomytec.co.jp/common/api/image.php?jancode=4543736329046&num=1",
     "code": "LV-N281c",
-    "status": "owned",
+    "status": "wishlist",
     "notes": "",
     "createdAt": 1798167945352,
     "id": "car-u-1798212643584-1542-54gk",
@@ -23727,7 +23727,7 @@
     "brand": "Tomytec (TLV)",
     "notes": "",
     "color": "",
-    "status": "owned",
+    "status": "wishlist",
     "image": "https://minicar.tomytec.co.jp/common/api/image.php?jancode=45437362623&num=1",
     "createdAt": 1798167945352,
     "name": "LV-110b ポルシェ911 50周年ワールドツアー",
