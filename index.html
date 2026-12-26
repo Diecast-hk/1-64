@@ -1820,5 +1820,274 @@
             if (icon) icon.style.transform = isHidden ? 'rotate(180deg)' : 'rotate(0deg)';
         }
     </script>
+
+    <!-- Firebase 登入與自動分包雲端同步模組 (每包 200 架，突破 1MB 上限) -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import {
+            getAuth,
+            onAuthStateChanged,
+            GoogleAuthProvider,
+            signInWithPopup,
+            signInWithEmailAndPassword,
+            createUserWithEmailAndPassword,
+            signOut
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import {
+            getFirestore,
+            doc,
+            getDoc,
+            setDoc,
+            deleteDoc,
+            collection,
+            getDocs,
+            onSnapshot
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // 填入你的 Firebase 設定 (如環境已提供 __firebase_config 會自動優先使用)
+        const FALLBACK_FIREBASE_CONFIG = {
+            apiKey: "",
+            authDomain: "minicar-cb062.firebaseapp.com",
+            projectId: "minicar-cb062",
+            storageBucket: "minicar-cb062.firebasestorage.app",
+            messagingSenderId: "",
+            appId: ""
+        };
+
+        let firebaseConfig = FALLBACK_FIREBASE_CONFIG;
+        try {
+            if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+                firebaseConfig = JSON.parse(__firebase_config);
+            }
+        } catch (e) {
+            console.warn('解析環境 Firebase 設定失敗：', e);
+        }
+
+        const appId = (typeof __app_id !== 'undefined' && __app_id) ? __app_id : 'diecast-164-hk';
+        const CHUNK_SIZE = 200; // 每包 200 架車，確保細過 Firebase 1MB 限制
+
+        let app = null;
+        let auth = null;
+        let db = null;
+        let currentUser = null;
+        let unsubscribeMeta = null;
+        let syncTimer = null;
+
+        const hasValidConfig = Boolean(firebaseConfig && firebaseConfig.apiKey && firebaseConfig.projectId);
+
+        if (hasValidConfig) {
+            try {
+                app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+            } catch (err) {
+                console.error('Firebase 初始化失敗：', err);
+            }
+        } else {
+            const notice = document.getElementById('cloudConfigNotice');
+            if (notice) notice.classList.remove('hidden');
+        }
+
+        function updateAuthUI(user) {
+            const dot = document.getElementById('syncDot');
+            const authText = document.getElementById('cloudAuthText');
+            const signedInView = document.getElementById('cloudSignedInView');
+            const signedOutView = document.getElementById('cloudSignedOutView');
+            const emailEl = document.getElementById('cloudUserEmail');
+            const uidEl = document.getElementById('cloudUserIdText');
+
+            if (user) {
+                if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+                if (authText) authText.textContent = '已連線';
+                if (signedInView) signedInView.classList.remove('hidden');
+                if (signedOutView) signedOutView.classList.add('hidden');
+                if (emailEl) emailEl.textContent = user.email || 'Google 帳號';
+                if (uidEl) uidEl.textContent = `UID: ${user.uid}`;
+            } else {
+                if (dot) dot.className = 'w-2 h-2 rounded-full bg-slate-400';
+                if (authText) authText.textContent = '雲端登入';
+                if (signedInView) signedInView.classList.add('hidden');
+                if (signedOutView) signedOutView.classList.remove('hidden');
+            }
+        }
+
+        function getUserCollectionRef(uid) {
+            return collection(db, 'artifacts', appId, 'users', uid, 'diecast_chunks');
+        }
+
+        async function loadCloudCars(uid) {
+            const metaRef = doc(db, 'artifacts', appId, 'users', uid, 'diecast_chunks', 'meta');
+            const metaSnap = await getDoc(metaRef);
+            if (!metaSnap.exists()) return null;
+
+            const meta = metaSnap.data() || {};
+            const chunkCount = Number(meta.chunkCount) || 0;
+            const updatedAt = Number(meta.updatedAt) || 0;
+            if (chunkCount <= 0) return { cars: [], updatedAt, chunkCount: 0 };
+
+            const allCars = [];
+            for (let i = 0; i < chunkCount; i++) {
+                const cSnap = await getDoc(doc(db, 'artifacts', appId, 'users', uid, 'diecast_chunks', `chunk_${i}`));
+                if (cSnap.exists()) {
+                    const data = cSnap.data();
+                    if (Array.isArray(data.items)) allCars.push(...data.items);
+                }
+            }
+            return { cars: allCars, updatedAt, chunkCount };
+        }
+
+        function startCloudListener(uid) {
+            if (unsubscribeMeta) { unsubscribeMeta(); unsubscribeMeta = null; }
+            const metaRef = doc(db, 'artifacts', appId, 'users', uid, 'diecast_chunks', 'meta');
+            unsubscribeMeta = onSnapshot(metaRef, async (snap) => {
+                if (!snap.exists()) return;
+                const meta = snap.data() || {};
+                const cloudUpdatedAt = Number(meta.updatedAt) || 0;
+                const localTs = Number(localStorage.getItem(STORAGE_KEY + '_local_ts')) || 0;
+
+                // 本地較新或剛剛匯入時，絕不用舊雲端覆蓋
+                if (window.__justImportedAt && cloudUpdatedAt < window.__justImportedAt) return;
+                if (localTs && cloudUpdatedAt < localTs) return;
+
+                try {
+                    const result = await loadCloudCars(uid);
+                    if (!result || !Array.isArray(result.cars)) return;
+
+                    const chunkInfo = document.getElementById('cloudChunkInfoText');
+                    if (chunkInfo) chunkInfo.textContent = `雲端已儲存 ${result.cars.length} 部（共 ${result.chunkCount} 包）`;
+
+                    const localCars = getCarsForCloud();
+                    if (result.cars.length < localCars.length && localCars.length > 0 && !window.__allowCloudShrink) {
+                        showToast(`偵測到雲端只有 ${result.cars.length} 部（本地 ${localCars.length} 部），已保護本地資料！`, 'info');
+                        return;
+                    }
+                    applyCarsFromCloud(result.cars);
+                } catch (err) {
+                    console.error('讀取雲端分包失敗：', err);
+                }
+            }, (err) => {
+                console.error('雲端監聽錯誤：', err);
+            });
+        }
+
+        window.syncCarsToCloud = async function (showSuccessToast = true) {
+            if (!db || !currentUser) {
+                if (showSuccessToast) showToast('請先登入雲端帳號', 'error');
+                return;
+            }
+            try {
+                const list = getCarsForCloud();
+                const totalChunks = Math.ceil(list.length / CHUNK_SIZE);
+                const nowTs = Date.now();
+                const dot = document.getElementById('syncDot');
+                if (dot) dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
+
+                for (let i = 0; i < totalChunks; i++) {
+                    const slice = list.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE);
+                    await setDoc(
+                        doc(db, 'artifacts', appId, 'users', currentUser.uid, 'diecast_chunks', `chunk_${i}`),
+                        { items: slice, index: i, updatedAt: nowTs }
+                    );
+                    console.log(`☁️ 已上傳第 ${i + 1}/${totalChunks} 包（${slice.length} 部）`);
+                }
+
+                // 寫入 meta
+                await setDoc(
+                    doc(db, 'artifacts', appId, 'users', currentUser.uid, 'diecast_chunks', 'meta'),
+                    { chunkCount: totalChunks, totalCars: list.length, updatedAt: nowTs }
+                );
+
+                // 清理多餘舊分包
+                const colSnap = await getDocs(getUserCollectionRef(currentUser.uid));
+                for (const d of colSnap.docs) {
+                    if (d.id.startsWith('chunk_')) {
+                        const idx = Number(d.id.replace('chunk_', ''));
+                        if (idx >= totalChunks) await deleteDoc(d.ref);
+                    }
+                }
+
+                try { localStorage.setItem(STORAGE_KEY + '_local_ts', String(nowTs)); } catch (e) {}
+                const chunkInfo = document.getElementById('cloudChunkInfoText');
+                if (chunkInfo) chunkInfo.textContent = `雲端已儲存 ${list.length} 部（共 ${totalChunks} 包）`;
+                if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+                if (showSuccessToast) showToast(`已分 ${totalChunks} 包同步 ${list.length} 部車模到雲端！`);
+            } catch (err) {
+                console.error('上傳雲端失敗：', err);
+                const dot = document.getElementById('syncDot');
+                if (dot) dot.className = 'w-2 h-2 rounded-full bg-red-500';
+                showToast(`上傳失敗：${err.message || '請檢查網絡'}`, 'error');
+            }
+        };
+
+        window.__syncCarsToCloudDebounced = function () {
+            if (!currentUser) return;
+            clearTimeout(syncTimer);
+            syncTimer = setTimeout(() => window.syncCarsToCloud(false), 1200);
+        };
+
+        window.cloudSignInWithGoogle = async function () {
+            if (!auth) return showToast('尚未設定 Firebase apiKey，請先檢查設定', 'error');
+            try {
+                const provider = new GoogleAuthProvider();
+                await signInWithPopup(auth, provider);
+                showToast('Google 登入成功！');
+            } catch (err) {
+                console.error('Google 登入失敗：', err);
+                showToast(`Google 登入失敗：${err.message}`, 'error');
+            }
+        };
+
+        window.cloudSignInEmail = async function () {
+            if (!auth) return showToast('尚未設定 Firebase apiKey，請先檢查設定', 'error');
+            const email = (document.getElementById('cloudEmailInput')?.value || '').trim();
+            const password = document.getElementById('cloudPasswordInput')?.value || '';
+            if (!email || !password) return showToast('請輸入 Email 同密碼', 'error');
+            try {
+                await signInWithEmailAndPassword(auth, email, password);
+                showToast('Email 登入成功！');
+            } catch (err) {
+                console.error('Email 登入失敗：', err);
+                showToast(`登入失敗：${err.message}`, 'error');
+            }
+        };
+
+        window.cloudRegisterEmail = async function () {
+            if (!auth) return showToast('尚未設定 Firebase apiKey，請先檢查設定', 'error');
+            const email = (document.getElementById('cloudEmailInput')?.value || '').trim();
+            const password = document.getElementById('cloudPasswordInput')?.value || '';
+            if (!email || password.length < 6) return showToast('請輸入有效 Email 及至少 6 位密碼', 'error');
+            try {
+                await createUserWithEmailAndPassword(auth, email, password);
+                showToast('註冊並登入成功！');
+            } catch (err) {
+                console.error('註冊失敗：', err);
+                showToast(`註冊失敗：${err.message}`, 'error');
+            }
+        };
+
+        window.cloudSignOut = async function () {
+            if (!auth) return;
+            try {
+                if (unsubscribeMeta) { unsubscribeMeta(); unsubscribeMeta = null; }
+                await signOut(auth);
+                showToast('已登出雲端帳號', 'info');
+            } catch (err) {
+                showToast(`登出失敗：${err.message}`, 'error');
+            }
+        };
+
+        if (auth) {
+            onAuthStateChanged(auth, (user) => {
+                currentUser = user;
+                updateAuthUI(user);
+                if (user) {
+                    startCloudListener(user.uid);
+                } else if (unsubscribeMeta) {
+                    unsubscribeMeta();
+                    unsubscribeMeta = null;
+                }
+            });
+        }
+    </script>
 </body>
 </html>
