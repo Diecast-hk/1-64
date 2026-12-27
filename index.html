@@ -69,7 +69,7 @@
                         1:64 車模收藏館
                         <span class="hidden sm:inline-block text-[10px] font-semibold uppercase tracking-widest px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">HK Edition</span>
                     </h1>
-                    <p class="text-[10px] sm:text-[11px] text-slate-400 truncate">Diecast 1:64 Showroom & Inventory</p>
+                    <p class="text-[10px] sm:text-[11px] text-slate-400 truncate">Diecast 1:64 Showroom &amp; Inventory <span class="mx-1 text-slate-600">•</span> <span class="text-slate-300 font-medium">Creator by Jimmy Cheung</span></p>
                 </div>
             </div>
 
@@ -79,10 +79,6 @@
                     <span id="syncDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
                     <i id="cloudAuthIcon" class="fa-solid fa-cloud"></i>
                     <span id="cloudAuthText">雲端登入</span>
-                </button>
-                <button onclick="openBatchPhotoModal()" title="批量配對相片（按編號自動對號）" class="flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-medium bg-sky-950/80 hover:bg-sky-900 text-sky-200 border border-sky-500/40 transition">
-                    <i class="fa-solid fa-images"></i>
-                    <span>批量配對相片</span>
                 </button>
                 <button onclick="exportCSV()" title="匯出 Excel 表格 (CSV)" class="flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-medium bg-emerald-950/80 hover:bg-emerald-900 text-emerald-200 border border-emerald-500/40 transition">
                     <i class="fa-solid fa-file-csv"></i>
@@ -121,13 +117,10 @@
                 <button onclick="openCloudAuthModal(); toggleMobileBackupMenu();" class="flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-semibold bg-indigo-950/80 text-indigo-200 border border-indigo-500/40">
                     <i class="fa-solid fa-cloud"></i> 雲端登入/同步
                 </button>
-                <button onclick="openBatchPhotoModal(); toggleMobileBackupMenu();" class="flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-semibold bg-sky-950/80 text-sky-200 border border-sky-500/40">
-                    <i class="fa-solid fa-images"></i> 批量配對相片
-                </button>
                 <button onclick="exportCSV(); toggleMobileBackupMenu();" class="flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-medium bg-emerald-950/80 text-emerald-200 border border-emerald-500/40">
                     <i class="fa-solid fa-file-csv"></i> 匯出 CSV
                 </button>
-                <button onclick="exportData(); toggleMobileBackupMenu();" class="flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-medium bg-slate-800 text-slate-200 border border-slate-700">
+                <button onclick="exportData(); toggleMobileBackupMenu();" class="col-span-2 flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-medium bg-slate-800 text-slate-200 border border-slate-700">
                     <i class="fa-solid fa-download"></i> 匯出 JSON
                 </button>
             </div>
