@@ -1534,6 +1534,23 @@
             try { localStorage.setItem(STORAGE_KEY, JSON.stringify(cars)); } catch (e) {}
             renderBrandFilters(); renderGallery();
         }
+        // 登出或未登入時清除所有「已入手」紀錄，令已入手數量歸 0
+        function clearOwnedStatusOnSignOut() {
+            if (!Array.isArray(cars)) return;
+            let changed = false;
+            cars.forEach(c => {
+                if (c.status === 'owned') {
+                    c.status = 'wishlist';
+                    changed = true;
+                }
+            });
+            if (changed) {
+                try { localStorage.setItem(STORAGE_KEY, JSON.stringify(cars)); } catch (e) {}
+            }
+            renderBrandFilters();
+            renderGallery();
+        }
+        window.clearOwnedStatusOnSignOut = clearOwnedStatusOnSignOut;
         function openCloudAuthModal() { const modal = document.getElementById('cloudAuthModal'); if (modal) { modal.classList.remove('hidden'); modal.classList.add('flex'); } }
         function closeCloudAuthModal() { const modal = document.getElementById('cloudAuthModal'); if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); } }
         function toggleMobileBackupMenu() { const menu = document.getElementById('mobileBackupMenu'); if (menu) menu.classList.toggle('hidden'); }
@@ -1722,7 +1739,8 @@
             try {
                 if (unsubscribeMeta) { unsubscribeMeta(); unsubscribeMeta = null; }
                 await signOut(auth);
-                showToast('已登出雲端帳號', 'info');
+                if (typeof window.clearOwnedStatusOnSignOut === 'function') window.clearOwnedStatusOnSignOut();
+                showToast('已登出雲端帳號，已入手紀錄已暫時歸零', 'info');
             } catch (err) { showToast(`登出失敗：${err.message}`, 'error'); }
         };
 
@@ -1730,7 +1748,10 @@
             onAuthStateChanged(auth, (user) => {
                 currentUser = user; updateAuthUI(user);
                 if (user) startCloudListener(user.uid);
-                else if (unsubscribeMeta) { unsubscribeMeta(); unsubscribeMeta = null; }
+                else {
+                    if (unsubscribeMeta) { unsubscribeMeta(); unsubscribeMeta = null; }
+                    if (typeof window.clearOwnedStatusOnSignOut === 'function') window.clearOwnedStatusOnSignOut();
+                }
             });
         }
     </script>
