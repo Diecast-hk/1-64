@@ -604,6 +604,10 @@
                 <div class="pt-3 border-t border-showroom-border space-y-2">
                     <p class="text-[11px] font-semibold text-slate-400">資料維護工具</p>
                     <div class="grid grid-cols-1 gap-2">
+                        <button type="button" onclick="autoExtractMiniGtCodes()" class="w-full py-2 px-3 rounded-xl font-semibold bg-emerald-950/60 hover:bg-emerald-900/70 text-emerald-200 border border-emerald-500/40 transition flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-hashtag"></i>
+                            <span>一鍵提取 Mini GT 編號到「編號 / 系列」</span>
+                        </button>
                         <button type="button" onclick="cleanBase64AndDuplicates()" class="w-full py-2 px-3 rounded-xl font-medium bg-amber-950/60 hover:bg-amber-900/70 text-amber-200 border border-amber-500/30 transition flex items-center justify-center gap-1.5">
                             <i class="fa-solid fa-broom"></i>
                             <span>一鍵清理重複 AR Box / 大圖</span>
@@ -864,25 +868,61 @@
             showToast(`清理完成：清除 ${removedBase64Count} 張 base64 大圖、刪除 ${removedDupCount} 款重複 AR Box/BBR！`);
         }
 
-        function openOfficialPhotoSearch(brand, code, name, carId = null) {
-            photoSearchTargetId = carId;
-            const queryText = [brand, code, name, '1:64'].filter(Boolean).join(' ').trim();
-            currentPhotoSearchQuery = queryText;
-            const searchUrl = `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(queryText)}`;
-            let opened = false;
-            try {
-                const win = window.open(searchUrl, '_blank', 'noopener,noreferrer');
-                if (win) opened = true;
-            } catch (e) {}
+        function autoExtractMiniGtCodes() {
+            let updatedCount = 0;
+            let checkedCount = 0;
 
-            if (!opened) {
-                document.getElementById('photoSearchQueryText').textContent = queryText;
-                document.getElementById('photoSearchDirectLink').href = searchUrl;
-                document.getElementById('photoSearchUrlInput').value = '';
-                const modal = document.getElementById('photoSearchModal');
-                modal.classList.remove('hidden');
-                modal.classList.add('flex');
-                showToast('已開啟搜尋捷徑視窗', 'info');
+            cars.forEach(c => {
+                const isMiniGt = String(c.brand || '').toLowerCase().includes('mini gt') ||
+                                 String(c.brand || '').toLowerCase().includes('minigt');
+                if (!isMiniGt) return;
+                checkedCount++;
+
+                // 如果已經有編號就跳過，避免覆蓋你手動改過嘅編號
+                if (c.code && String(c.code).trim().length > 0) return;
+
+                const nameStr = String(c.name || '');
+                const imgStr = String(c.image || '');
+                const notesStr = String(c.notes || '');
+
+                // 優先從名稱、備註、圖片網址中尋找 MGTxxxxx 或 #xxx
+                const patterns = [
+                    /\b(MGT\s*0*\d{2,5}[A-Za-z\-]*)\b/i,
+                    /#\s*(\d{2,5}[A-Za-z\-]*)/,
+                    /[/_-](MGT\d{2,5}[A-Za-z]*)/i,
+                    /[/_-](\d{3,4})[/_.-]/
+                ];
+
+                let foundCode = '';
+                for (const text of [nameStr, notesStr, imgStr]) {
+                    if (!text) continue;
+                    for (const regex of patterns) {
+                        const match = text.match(regex);
+                        if (match && match[1]) {
+                            const raw = match[1].replace(/\s+/g, '').toUpperCase();
+                            // 排除明顯係年份嘅數字 (如 1990-2030)
+                            if (/^(19\d{2}|20[0-3]\d)$/.test(raw)) continue;
+                            foundCode = raw.startsWith('MGT') ? raw : `#${raw}`;
+                            break;
+                        }
+                    }
+                    if (foundCode) break;
+                }
+
+                if (foundCode) {
+                    c.code = foundCode;
+                    updatedCount++;
+                }
+            });
+
+            if (updatedCount > 0) {
+                saveToStorage();
+                renderBrandFilters();
+                renderGallery();
+                closeCloudAuthModal();
+                showToast(`已成功為 ${updatedCount} 部 Mini GT（共檢查 ${checkedCount} 部）自動填入編號！`);
+            } else {
+                showToast(`已檢查 ${checkedCount} 部 Mini GT，未找到新的可提取編號（如編號只印喺圖片入面，需要用 OCR 工具識別）`, 'info');
             }
         }
 
