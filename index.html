@@ -1,4 +1,715 @@
-async function resetToDefaultCatalog() {
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>1:64 車模收藏館 | Diecast Manager HK</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .car-card img { transition: transform 0.35s ease; }
+        .car-card:hover img { transform: scale(1.05); }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
+
+    <!-- 頂部導覽列 -->
+    <header class="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-200 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 to-blue-500 text-white flex items-center justify-center font-extrabold text-sm shadow-md">
+                    1:64
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-bold tracking-tight text-slate-900 leading-tight">1:64 車模收藏館</h1>
+                    <p class="text-xs text-slate-500">Diecast Collection Manager</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 flex-wrap">
+                <button onclick="openAddModal()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition active:scale-95">
+                    + 新增車模
+                </button>
+                <button onclick="openCloudModal()" id="cloudBtn" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-semibold transition flex items-center gap-2 active:scale-95">
+                    <span id="cloudDot" class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>
+                    <span id="cloudBtnText">雲端登入</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主內容區 -->
+    <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 flex-1 space-y-5">
+
+        <!-- 統計卡片 -->
+        <section class="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                <p class="text-xs font-medium text-slate-500">總車模數</p>
+                <p id="statTotal" class="text-2xl font-extrabold text-slate-900 mt-1">0</p>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border border-emerald-200 shadow-sm">
+                <p class="text-xs font-medium text-emerald-600">已入手</p>
+                <p id="statOwned" class="text-2xl font-extrabold text-emerald-700 mt-1">0</p>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border border-amber-200 shadow-sm">
+                <p class="text-xs font-medium text-amber-600">想買清單</p>
+                <p id="statWishlist" class="text-2xl font-extrabold text-amber-700 mt-1">0</p>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border border-indigo-200 shadow-sm">
+                <p class="text-xs font-medium text-indigo-600">收集進度</p>
+                <p id="statRate" class="text-2xl font-extrabold text-indigo-700 mt-1">0%</p>
+            </div>
+        </section>
+
+        <!-- 搜尋與篩選列 -->
+        <section class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+            <div class="flex flex-col sm:flex-row gap-3">
+                <div class="relative flex-1">
+                    <input type="text" id="searchInput" oninput="handleSearch()" placeholder="搜尋車名、品牌、編號（例如：GT-R、MGT、LV）..."
+                        class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition">
+                    <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35m1.85-5.65a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                    </svg>
+                </div>
+                <div class="flex items-center gap-2 overflow-x-auto no-scrollbar">
+                    <button onclick="setStatusFilter('all')" id="tab-all" class="px-3.5 py-2 rounded-xl text-sm font-semibold whitespace-nowrap bg-indigo-600 text-white">全部</button>
+                    <button onclick="setStatusFilter('owned')" id="tab-owned" class="px-3.5 py-2 rounded-xl text-sm font-semibold whitespace-nowrap bg-slate-100 text-slate-700 hover:bg-slate-200">已入手</button>
+                    <button onclick="setStatusFilter('wishlist')" id="tab-wishlist" class="px-3.5 py-2 rounded-xl text-sm font-semibold whitespace-nowrap bg-slate-100 text-slate-700 hover:bg-slate-200">未入手</button>
+                </div>
+            </div>
+
+            <!-- 品牌標籤 -->
+            <div id="brandFilters" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1"></div>
+
+            <!-- 圖片篩選與工具 -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                <div class="flex items-center gap-2">
+                    <button onclick="setPhotoFilter('all')" id="photo-all" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-800 text-white">全部相片</button>
+                    <button onclick="setPhotoFilter('has')" id="photo-has" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200">有圖</button>
+                    <button onclick="setPhotoFilter('missing')" id="photo-missing" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200">缺圖</button>
+                </div>
+                <div class="text-xs text-slate-500" id="resultCount">顯示 0 款</div>
+            </div>
+        </section>
+
+        <!-- 車模圖庫 -->
+        <section id="galleryGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4"></section>
+
+        <!-- 空狀態 -->
+        <div id="emptyState" class="hidden text-center py-16 bg-white rounded-2xl border border-dashed border-slate-300">
+            <p class="text-slate-500 font-medium">暫時搵唔到符合條件嘅車模</p>
+            <button onclick="resetFilters()" class="mt-3 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-sm font-semibold text-slate-700">清除篩選</button>
+        </div>
+
+        <!-- 分頁控制 -->
+        <div id="paginationBar" class="flex items-center justify-center gap-3 pt-4">
+            <button onclick="changePage(-1)" id="prevPageBtn" class="px-4 py-2 rounded-xl bg-white border border-slate-200 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40">上一頁</button>
+            <span id="pageInfo" class="text-sm font-semibold text-slate-600">第 1 / 1 頁</span>
+            <button onclick="changePage(1)" id="nextPageBtn" class="px-4 py-2 rounded-xl bg-white border border-slate-200 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40">下一頁</button>
+        </div>
+    </main>
+
+    <!-- 新增 / 編輯車模 Modal -->
+    <div id="carModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-md rounded-2xl shadow-xl border border-slate-200 p-5 space-y-4">
+            <div class="flex items-center justify-between">
+                <h2 id="carModalTitle" class="text-lg font-bold text-slate-900">新增車模</h2>
+                <button onclick="closeCarModal()" class="text-slate-400 hover:text-slate-600 text-xl leading-none">&times;</button>
+            </div>
+            <input type="hidden" id="editCarId">
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">品牌</label>
+                    <input id="inputBrand" type="text" placeholder="例如：Mini GT / Tomytec TLV / INNO64" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">車款名稱 *</label>
+                    <input id="inputName" type="text" placeholder="例如：Nissan GT-R R34 Nismo" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">編號 / 系列</label>
+                        <input id="inputCode" type="text" placeholder="例如：MGT00123 / LV-N" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">狀態</label>
+                        <select id="inputStatus" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-indigo-500 outline-none bg-white">
+                            <option value="wishlist">想買 / 未入手</option>
+                            <option value="owned">已入手</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">圖片網址</label>
+                    <input id="inputImage" type="url" placeholder="https://..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                </div>
+            </div>
+            <div class="flex items-center justify-end gap-2 pt-2">
+                <button onclick="closeCarModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-sm font-semibold text-slate-700">取消</button>
+                <button onclick="saveCarFromModal()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-sm font-semibold text-white">儲存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 雲端與工具 Modal -->
+    <div id="cloudModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-lg rounded-2xl shadow-xl border border-slate-200 p-5 space-y-5 max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between">
+                <h2 class="text-lg font-bold text-slate-900">雲端帳號與資料維護工具</h2>
+                <button onclick="closeCloudModal()" class="text-slate-400 hover:text-slate-600 text-xl leading-none">&times;</button>
+            </div>
+
+            <!-- 登入狀態區塊 -->
+            <div id="authLoggedOut" class="space-y-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                <p class="text-sm text-slate-600">登入後即可跨裝置同步你嘅「已入手」紀錄。</p>
+                <button onclick="loginWithGoogle()" class="w-full py-2.5 px-4 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 text-sm font-semibold shadow-sm flex items-center justify-center gap-2">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"/><path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/></svg>
+                    使用 Google 帳號登入
+                </button>
+            </div>
+
+            <div id="authLoggedIn" class="hidden space-y-3 bg-emerald-50 p-4 rounded-xl border border-emerald-200">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-xs font-semibold text-emerald-700">已登入雲端</p>
+                        <p id="userEmail" class="text-sm font-bold text-slate-800"></p>
+                    </div>
+                    <button onclick="logoutCloud()" class="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50">登出</button>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <button onclick="syncCarsToCloud()" class="py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">立即上傳同步</button>
+                    <button onclick="forceReloadCloud()" class="py-2 rounded-xl bg-white border border-emerald-300 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold">重新從雲端載入</button>
+                </div>
+                <p id="cloudStatusMsg" class="text-xs text-emerald-700"></p>
+            </div>
+
+            <!-- 資料維護工具 -->
+            <div class="space-y-2.5 pt-2 border-t border-slate-100">
+                <h3 class="text-sm font-bold text-slate-800">資料維護工具</h3>
+                <button id="btnOcrMiniGt" onclick="autoExtractMiniGtCodes()" class="w-full py-2.5 px-4 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-sm font-semibold border border-indigo-200 transition">
+                    一鍵提取 Mini GT 編號（含圖片文字 OCR）
+                </button>
+                <div class="grid grid-cols-2 gap-2">
+                    <label class="py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold text-center cursor-pointer">
+                        匯入 JSON / CSV
+                        <input type="file" accept=".json,.csv" onchange="importFile(event)" class="hidden">
+                    </label>
+                    <button onclick="exportJson()" class="py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold">
+                        匯出 JSON 備份
+                    </button>
+                </div>
+                <button onclick="resetToDefaultCatalog()" class="w-full py-2 px-4 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold border border-rose-200">
+                    還原預設車模清單
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast 提示 -->
+    <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden px-5 py-2.5 rounded-full bg-slate-900 text-white text-sm font-medium shadow-lg"></div>
+
+    <!-- Firebase SDK -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+        import { getAuth, signInWithPopup, GoogleAuthProvider, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+        import { getFirestore, doc, getDoc, getDocs, setDoc, collection } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyA_EXAMPLE_KEY",
+            authDomain: "minicar-cb062.firebaseapp.com",
+            projectId: "minicar-cb062",
+            storageBucket: "minicar-cb062.appspot.com",
+            messagingSenderId: "000000000000",
+            appId: "1:000000000000:web:000000000000"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const CHUNK_SIZE = 200;
+        const APP_ID = 'diecast-164-hk';
+
+        let currentUser = null;
+
+        function getUserChunksRef(uid) {
+            return collection(db, 'artifacts', APP_ID, 'users', uid, 'diecast_chunks');
+        }
+
+        window.loginWithGoogle = async () => {
+            try {
+                const provider = new GoogleAuthProvider();
+                await signInWithPopup(auth, provider);
+            } catch (e) {
+                showToast('登入失敗：' + (e.message || '請稍後再試'));
+            }
+        };
+
+        window.logoutCloud = async () => {
+            await signOut(auth);
+            showToast('已登出雲端帳號');
+        };
+
+        window.forceReloadCloud = async () => {
+            if (!currentUser) return;
+            await loadCloudCars(currentUser.uid);
+        };
+
+        window.syncCarsToCloud = async () => {
+            if (!currentUser) {
+                showToast('請先登入雲端帳號');
+                return;
+            }
+            const msgEl = document.getElementById('cloudStatusMsg');
+            msgEl.textContent = '正在並行上傳同步...';
+            try {
+                const now = Date.now();
+                const chunks = [];
+                for (let i = 0; i < cars.length; i += CHUNK_SIZE) {
+                    chunks.push(cars.slice(i, i + CHUNK_SIZE));
+                }
+                const chunksRef = getUserChunksRef(currentUser.uid);
+                await Promise.all(chunks.map((chunk, idx) =>
+                    setDoc(doc(chunksRef, `chunk_${idx}`), {
+                        items: chunk,
+                        index: idx,
+                        totalChunks: chunks.length,
+                        updatedAt: now
+                    })
+                ));
+                localStorage.setItem('diecast_updated_at', String(now));
+                msgEl.textContent = `同步成功！已上傳 ${cars.length} 架（共 ${chunks.length} 包）`;
+                showToast(`已成功同步 ${cars.length} 架車模至雲端！`);
+            } catch (e) {
+                msgEl.textContent = '同步失敗：' + e.message;
+                showToast('雲端同步失敗：' + e.message);
+            }
+        };
+
+        async function loadCloudCars(uid) {
+            const msgEl = document.getElementById('cloudStatusMsg');
+            msgEl.textContent = '正在從雲端載入...';
+            try {
+                // 優先並行讀取新版 diecast-164-hk / diecast_chunks
+                const snap = await getDocs(getUserChunksRef(uid));
+                if (!snap.empty) {
+                    const docs = snap.docs
+                        .map(d => d.data())
+                        .sort((a, b) => (a.index || 0) - (b.index || 0));
+                    const cloudCars = docs.flatMap(d => Array.isArray(d.items) ? d.items : []);
+                    if (cloudCars.length > 0) {
+                        const { list } = ensureUniqueCarIds(cloudCars);
+                        cars = list;
+                        saveToStorage();
+                        refreshAllUI();
+                        msgEl.textContent = `已從雲端載入 ${cars.length} 架車模`;
+                        showToast(`已從雲端載入 ${cars.length} 架車模！`);
+                        return;
+                    }
+                }
+
+                // 若新版為空，才讀取舊版 diecast-164-manager / collection / main
+                const legacyRef = doc(db, 'artifacts', 'diecast-164-manager', 'users', uid, 'collection', 'main');
+                const legacySnap = await getDoc(legacyRef);
+                if (legacySnap.exists()) {
+                    const data = legacySnap.data();
+                    if (Array.isArray(data.cars) && data.cars.length > 0) {
+                        const { list } = ensureUniqueCarIds(data.cars);
+                        cars = list;
+                        saveToStorage();
+                        refreshAllUI();
+                        msgEl.textContent = `已從舊雲端救回 ${cars.length} 架車模！`;
+                        showToast(`已從舊雲端救回 ${cars.length} 架車模！`);
+                        return;
+                    }
+                }
+
+                msgEl.textContent = '雲端暫時未有資料，你可以按「立即上傳同步」備份。';
+            } catch (e) {
+                msgEl.textContent = '讀取雲端失敗：' + e.message;
+                console.error(e);
+            }
+        }
+
+        onAuthStateChanged(auth, async (user) => {
+            currentUser = user;
+            const dot = document.getElementById('cloudDot');
+            const btnText = document.getElementById('cloudBtnText');
+            const loggedIn = document.getElementById('authLoggedIn');
+            const loggedOut = document.getElementById('authLoggedOut');
+            const emailEl = document.getElementById('userEmail');
+
+            if (user) {
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500';
+                btnText.textContent = '已連線';
+                loggedIn.classList.remove('hidden');
+                loggedOut.classList.add('hidden');
+                emailEl.textContent = user.email || user.displayName || '已登入';
+                await loadCloudCars(user.uid);
+            } else {
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-slate-400';
+                btnText.textContent = '雲端登入';
+                loggedIn.classList.add('hidden');
+                loggedOut.classList.remove('hidden');
+            }
+        });
+    </script>
+
+    <script>
+        const STORAGE_KEY = 'diecast_164_cars_v1';
+        const PAGE_SIZE = 40;
+        const PLACEHOLDER_IMG = 'https://placehold.co/400x300/e2e8f0/475569?text=No+Image';
+
+        const SAMPLE_CARS = [
+            { id: 'c1', brand: 'Mini GT', name: 'Nissan Skyline GT-R (R34) Nismo', code: 'MGT00488', status: 'owned', image: '' },
+            { id: 'c2', brand: 'Tomytec TLV', name: 'LV-N222a Toyopet Corona 1500', code: 'LV-N222a', status: 'wishlist', image: '' },
+            { id: 'c3', brand: 'INNO64', name: 'Honda Civic Type R (EK9)', code: 'IN64-EK9', status: 'owned', image: '' },
+            { id: 'c4', brand: 'Tomica', name: 'No.78 Honda Civic Type R', code: 'No.78', status: 'wishlist', image: '' }
+        ];
+
+        let cars = [];
+        let activeBrand = '全部';
+        let activeStatus = 'all';
+        let activePhotoFilter = 'all';
+        let searchQuery = '';
+        let currentPage = 1;
+
+        function ensureUniqueCarIds(list) {
+            const seen = new Set();
+            const out = list.map((c, idx) => {
+                let id = c.id || `car_${Date.now()}_${idx}`;
+                while (seen.has(id)) id += '_' + idx;
+                seen.add(id);
+                return {
+                    id,
+                    brand: (c.brand || '其他').trim(),
+                    name: (c.name || '未命名車款').trim(),
+                    code: (c.code || '').trim(),
+                    status: c.status === 'owned' ? 'owned' : 'wishlist',
+                    image: (c.image || '').trim()
+                };
+            });
+            return { list: out };
+        }
+
+        function loadFromStorage() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed) && parsed.length > 0) {
+                        cars = ensureUniqueCarIds(parsed).list;
+                        return;
+                    }
+                }
+            } catch (e) {}
+            cars = [];
+        }
+
+        function saveToStorage() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(cars));
+                localStorage.setItem('diecast_updated_at', String(Date.now()));
+            } catch (e) {
+                console.warn('LocalStorage 寫入失敗', e);
+            }
+        }
+
+        async function fetchDefaultCarsFromFile() {
+            try {
+                const res = await fetch('./cars_default.json');
+                if (!res.ok) return null;
+                const data = await res.json();
+                return Array.isArray(data) && data.length > 0 ? data : null;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        function showToast(msg) {
+            const t = document.getElementById('toast');
+            t.textContent = msg;
+            t.classList.remove('hidden');
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => t.classList.add('hidden'), 3000);
+        }
+
+        function updateStats() {
+            const total = cars.length;
+            const owned = cars.filter(c => c.status === 'owned').length;
+            const wishlist = total - owned;
+            const rate = total > 0 ? Math.round((owned / total) * 100) : 0;
+            document.getElementById('statTotal').textContent = total.toLocaleString();
+            document.getElementById('statOwned').textContent = owned.toLocaleString();
+            document.getElementById('statWishlist').textContent = wishlist.toLocaleString();
+            document.getElementById('statRate').textContent = rate + '%';
+        }
+
+        function renderBrandFilters() {
+            const counts = new Map();
+            cars.forEach(c => {
+                const b = c.brand || '其他';
+                counts.set(b, (counts.get(b) || 0) + 1);
+            });
+            const sorted = Array.from(counts.entries()).sort((a, b) => b[1] - a[1]);
+            const container = document.getElementById('brandFilters');
+            const makeBtn = (label, count, isActive) => `
+                <button onclick="setBrandFilter('${label.replace(/'/g, "\\'")}')"
+                    class="px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition ${isActive ? 'bg-slate-900 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">
+                    ${label} <span class="opacity-70 ml-1">${count}</span>
+                </button>`;
+            container.innerHTML = makeBtn('全部', cars.length, activeBrand === '全部') +
+                sorted.map(([b, n]) => makeBtn(b, n, activeBrand === b)).join('');
+        }
+
+        function getFilteredCars() {
+            const q = searchQuery.trim().toLowerCase();
+            return cars.filter(c => {
+                if (activeBrand !== '全部' && (c.brand || '其他') !== activeBrand) return false;
+                if (activeStatus !== 'all' && c.status !== activeStatus) return false;
+                if (activePhotoFilter === 'has' && !c.image) return false;
+                if (activePhotoFilter === 'missing' && c.image) return false;
+                if (q) {
+                    const hay = `${c.brand} ${c.name} ${c.code}`.toLowerCase();
+                    if (!hay.includes(q)) return false;
+                }
+                return true;
+            });
+        }
+
+        function renderGallery() {
+            const filtered = getFilteredCars();
+            const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+            if (currentPage > totalPages) currentPage = totalPages;
+            const start = (currentPage - 1) * PAGE_SIZE;
+            const pageItems = filtered.slice(start, start + PAGE_SIZE);
+
+            document.getElementById('resultCount').textContent = `顯示 ${filtered.length.toLocaleString()} 款`;
+            document.getElementById('pageInfo').textContent = `第 ${currentPage} / ${totalPages} 頁`;
+            document.getElementById('prevPageBtn').disabled = currentPage <= 1;
+            document.getElementById('nextPageBtn').disabled = currentPage >= totalPages;
+
+            const grid = document.getElementById('galleryGrid');
+            const empty = document.getElementById('emptyState');
+
+            if (pageItems.length === 0) {
+                grid.innerHTML = '';
+                empty.classList.remove('hidden');
+                return;
+            }
+            empty.classList.add('hidden');
+
+            grid.innerHTML = pageItems.map(c => {
+                const isOwned = c.status === 'owned';
+                const safeImg = c.image || PLACEHOLDER_IMG;
+                return `
+                <article class="car-card bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+                    <div class="relative aspect-[4/3] bg-slate-100 overflow-hidden">
+                        <img src="${safeImg}" alt="${c.name}" loading="lazy"
+                             onerror="this.onerror=null;this.src='${PLACEHOLDER_IMG}';"
+                             class="w-full h-full object-cover">
+                        <span class="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-slate-900/75 text-white text-[10px] font-bold backdrop-blur-sm">
+                            ${c.brand}
+                        </span>
+                        ${c.code ? `<span class="absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-white/90 text-slate-800 text-[10px] font-bold shadow-sm">${c.code}</span>` : ''}
+                    </div>
+                    <div class="p-3 flex-1 flex flex-col justify-between gap-2">
+                        <h3 class="text-xs sm:text-sm font-bold text-slate-900 line-clamp-2 leading-snug">${c.name}</h3>
+                        <div class="flex items-center justify-between gap-1.5 pt-1">
+                            <button onclick="toggleStatus('${c.id}')"
+                                class="flex-1 py-1.5 px-2 rounded-lg text-xs font-bold transition ${isOwned ? 'bg-emerald-600 text-white hover:bg-emerald-700' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">
+                                ${isOwned ? '✓ 已入手' : '未入手'}
+                            </button>
+                            <button onclick="openEditModal('${c.id}')" class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs" title="編輯">
+                                ✎
+                            </button>
+                        </div>
+                    </div>
+                </article>`;
+            }).join('');
+        }
+
+        function refreshAllUI() {
+            updateStats();
+            renderBrandFilters();
+            renderGallery();
+        }
+
+        function setBrandFilter(b) {
+            activeBrand = b;
+            currentPage = 1;
+            renderBrandFilters();
+            renderGallery();
+        }
+
+        function setStatusFilter(s) {
+            activeStatus = s;
+            currentPage = 1;
+            updateStatusTabUI();
+            renderGallery();
+        }
+
+        function updateStatusTabUI() {
+            ['all', 'owned', 'wishlist'].forEach(k => {
+                const el = document.getElementById('tab-' + k);
+                if (!el) return;
+                el.className = k === activeStatus
+                    ? 'px-3.5 py-2 rounded-xl text-sm font-semibold whitespace-nowrap bg-indigo-600 text-white'
+                    : 'px-3.5 py-2 rounded-xl text-sm font-semibold whitespace-nowrap bg-slate-100 text-slate-700 hover:bg-slate-200';
+            });
+        }
+
+        function setPhotoFilter(p) {
+            activePhotoFilter = p;
+            currentPage = 1;
+            updatePhotoTabUI();
+            renderGallery();
+        }
+
+        function updatePhotoTabUI() {
+            ['all', 'has', 'missing'].forEach(k => {
+                const el = document.getElementById('photo-' + k);
+                if (!el) return;
+                el.className = k === activePhotoFilter
+                    ? 'px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-800 text-white'
+                    : 'px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200';
+            });
+        }
+
+        function handleSearch() {
+            searchQuery = document.getElementById('searchInput').value;
+            currentPage = 1;
+            renderGallery();
+        }
+
+        function resetFilters() {
+            activeBrand = '全部';
+            activeStatus = 'all';
+            activePhotoFilter = 'all';
+            searchQuery = '';
+            document.getElementById('searchInput').value = '';
+            currentPage = 1;
+            updateStatusTabUI();
+            updatePhotoTabUI();
+            refreshAllUI();
+        }
+
+        function changePage(delta) {
+            currentPage += delta;
+            renderGallery();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function toggleStatus(id) {
+            const car = cars.find(c => c.id === id);
+            if (!car) return;
+            car.status = car.status === 'owned' ? 'wishlist' : 'owned';
+            saveToStorage();
+            updateStats();
+            renderGallery();
+            showToast(car.status === 'owned' ? `已標記「${car.name}」為已入手` : `已移出已入手清單`);
+        }
+
+        function openAddModal() {
+            document.getElementById('carModalTitle').textContent = '新增車模';
+            document.getElementById('editCarId').value = '';
+            document.getElementById('inputBrand').value = '';
+            document.getElementById('inputName').value = '';
+            document.getElementById('inputCode').value = '';
+            document.getElementById('inputStatus').value = 'wishlist';
+            document.getElementById('inputImage').value = '';
+            document.getElementById('carModal').classList.remove('hidden');
+        }
+
+        function openEditModal(id) {
+            const c = cars.find(x => x.id === id);
+            if (!c) return;
+            document.getElementById('carModalTitle').textContent = '編輯車模';
+            document.getElementById('editCarId').value = c.id;
+            document.getElementById('inputBrand').value = c.brand;
+            document.getElementById('inputName').value = c.name;
+            document.getElementById('inputCode').value = c.code;
+            document.getElementById('inputStatus').value = c.status;
+            document.getElementById('inputImage').value = c.image;
+            document.getElementById('carModal').classList.remove('hidden');
+        }
+
+        function closeCarModal() {
+            document.getElementById('carModal').classList.add('hidden');
+        }
+
+        function saveCarFromModal() {
+            const id = document.getElementById('editCarId').value;
+            const brand = document.getElementById('inputBrand').value.trim() || '其他';
+            const name = document.getElementById('inputName').value.trim();
+            const code = document.getElementById('inputCode').value.trim();
+            const status = document.getElementById('inputStatus').value;
+            const image = document.getElementById('inputImage').value.trim();
+
+            if (!name) {
+                showToast('請輸入車款名稱');
+                return;
+            }
+            if (id) {
+                const c = cars.find(x => x.id === id);
+                if (c) Object.assign(c, { brand, name, code, status, image });
+                showToast('已更新車模資料');
+            } else {
+                cars.unshift({ id: 'car_' + Date.now(), brand, name, code, status, image });
+                showToast('已新增車模');
+            }
+            saveToStorage();
+            closeCarModal();
+            refreshAllUI();
+        }
+
+        function openCloudModal() {
+            document.getElementById('cloudModal').classList.remove('hidden');
+        }
+
+        function closeCloudModal() {
+            document.getElementById('cloudModal').classList.add('hidden');
+        }
+
+        function exportJson() {
+            const blob = new Blob([JSON.stringify(cars, null, 2)], { type: 'application/json' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `diecast_backup_${new Date().toISOString().slice(0, 10)}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(a.href);
+            showToast('已匯出 JSON 備份');
+        }
+
+        function importFile(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    if (Array.isArray(data)) {
+                        cars = ensureUniqueCarIds(data).list;
+                        saveToStorage();
+                        refreshAllUI();
+                        showToast(`成功匯入 ${cars.length} 架車模！`);
+                    }
+                } catch (err) {
+                    showToast('匯入失敗：只支援標準 JSON 格式');
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        async function resetToDefaultCatalog() {
             const externalCars = await fetchDefaultCarsFromFile();
             if (externalCars) {
                 const { list } = ensureUniqueCarIds(externalCars);
@@ -14,8 +725,59 @@ async function resetToDefaultCatalog() {
             activePhotoFilter = 'all';
             updateStatusTabUI();
             updatePhotoTabUI();
-            renderBrandFilters();
-            renderGallery();
+            refreshAllUI();
         }
 
         async function autoExtractMiniGtCodes() {
+            const btn = document.getElementById('btnOcrMiniGt');
+            const targets = cars.filter(c => /mini\s*gt/i.test(c.brand) && !c.code && c.image);
+            if (targets.length === 0) {
+                showToast('所有有相片嘅 Mini GT 都已經有編號喇！');
+                return;
+            }
+            let updated = 0;
+            btn.disabled = true;
+            for (let i = 0; i < targets.length; i++) {
+                const c = targets[i];
+                btn.textContent = `掃描中 ${i + 1} / ${targets.length}...`;
+                const textMatch = `${c.name} ${c.image}`.match(/(MGT\s*\d+[A-Za-z\-]*|#\s*\d{1,4})/i);
+                if (textMatch) {
+                    c.code = textMatch[1].replace(/\s+/g, '');
+                    updated++;
+                    continue;
+                }
+                if (window.Tesseract) {
+                    try {
+                        const result = await Tesseract.recognize(c.image, 'eng');
+                        const ocrMatch = (result.data.text || '').match(/(MGT\s*\d{3,5}|#\s*\d{2,4}|\b\d{3,4}\b)/i);
+                        if (ocrMatch) {
+                            c.code = ocrMatch[1].replace(/\s+/g, '');
+                            updated++;
+                        }
+                    } catch (e) {}
+                }
+            }
+            btn.disabled = false;
+            btn.textContent = '一鍵提取 Mini GT 編號（含圖片文字 OCR）';
+            saveToStorage();
+            refreshAllUI();
+            showToast(`完成！成功提取 ${updated} 個 Mini GT 編號`);
+        }
+
+        // 初始化
+        (async function init() {
+            loadFromStorage();
+            if (cars.length === 0) {
+                const externalCars = await fetchDefaultCarsFromFile();
+                if (externalCars) {
+                    cars = ensureUniqueCarIds(externalCars).list;
+                    saveToStorage();
+                } else {
+                    cars = SAMPLE_CARS.map(c => ({ ...c }));
+                }
+            }
+            refreshAllUI();
+        })();
+    </script>
+</body>
+</html>
