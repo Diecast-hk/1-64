@@ -9,6 +9,8 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- SheetJS for Excel (.xlsx/.xls/.csv) Import -->
     <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+    <!-- Tesseract.js OCR (自動識別圖片左下角 Mini GT 編號) -->
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
     <!-- Google Fonts: Inter & Noto Sans TC -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -604,9 +606,9 @@
                 <div class="pt-3 border-t border-showroom-border space-y-2">
                     <p class="text-[11px] font-semibold text-slate-400">資料維護工具</p>
                     <div class="grid grid-cols-1 gap-2">
-                        <button type="button" onclick="autoExtractMiniGtCodes()" class="w-full py-2 px-3 rounded-xl font-semibold bg-emerald-950/60 hover:bg-emerald-900/70 text-emerald-200 border border-emerald-500/40 transition flex items-center justify-center gap-1.5">
+                        <button type="button" id="btnExtractMiniGt" onclick="autoExtractMiniGtCodes()" class="w-full py-2 px-3 rounded-xl font-semibold bg-emerald-950/60 hover:bg-emerald-900/70 text-emerald-200 border border-emerald-500/40 transition flex items-center justify-center gap-1.5">
                             <i class="fa-solid fa-hashtag"></i>
-                            <span>一鍵提取 Mini GT 編號到「編號 / 系列」</span>
+                            <span id="btnExtractMiniGtText">一鍵提取 Mini GT 編號（含圖片文字 OCR）</span>
                         </button>
                         <button type="button" onclick="cleanBase64AndDuplicates()" class="w-full py-2 px-3 rounded-xl font-medium bg-amber-950/60 hover:bg-amber-900/70 text-amber-200 border border-amber-500/30 transition flex items-center justify-center gap-1.5">
                             <i class="fa-solid fa-broom"></i>
@@ -800,107 +802,37 @@
             updatePhotoTabUI();
             renderBrandFilters();
             renderGallery();
-            closeCloudAuthModal();
-        }
-
-        function promptResetDefault() {
-            const modal = document.getElementById('resetDefaultModal');
-            if (!modal) return;
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
-        }
-
-        function closeResetDefaultModal() {
-            const modal = document.getElementById('resetDefaultModal');
-            if (!modal) return;
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
-        }
-
-        async function confirmResetDefault() {
-            closeResetDefaultModal();
-            await resetToDefaultCatalog();
-        }
-
-        function cleanBase64AndDuplicates() {
-            let removedBase64Count = 0;
-            let removedDupCount = 0;
-
-            cars.forEach(c => {
-                if (c.image && typeof c.image === 'string' && c.image.startsWith('data:image/')) {
-                    c.image = '';
-                    removedBase64Count++;
-                }
+        async function autoExtractMiniGtCodes() {
+            const btn = document.getElementById('btnExtractMiniGt');
+            const btnText = document.getElementById('btnExtractMiniGtText');
+            const miniGtCars = cars.filter(c => {
+                const b = String(c.brand || '').toLowerCase();
+                return b.includes('mini gt') || b.includes('minigt');
             });
 
-            const seenArMap = new Map();
-            const cleanedCars = [];
-            const normalizeName = (s) => String(s || '').toLowerCase().replace(/\s+/g, '').replace(/[()（）【】[\]「」]/g, '');
-
-            for (const c of cars) {
-                const isArOrBbr = c.brand === 'AR Box' || c.brand === 'BBR';
-                if (!isArOrBbr) {
-                    cleanedCars.push(c);
-                    continue;
-                }
-                const key = `${c.brand}|${normalizeName(c.name)}`;
-                if (!seenArMap.has(key)) {
-                    seenArMap.set(key, c);
-                    cleanedCars.push(c);
-                } else {
-                    const existing = seenArMap.get(key);
-                    const existingScore = (existing.status === 'owned' ? 10 : 0) + (existing.image ? 5 : 0) + (existing.price > 0 ? 2 : 0) + (existing.code ? 1 : 0);
-                    const currentScore = (c.status === 'owned' ? 10 : 0) + (c.image ? 5 : 0) + (c.price > 0 ? 2 : 0) + (c.code ? 1 : 0);
-                    if (currentScore > existingScore) {
-                        const idx = cleanedCars.indexOf(existing);
-                        if (idx !== -1) cleanedCars[idx] = c;
-                        seenArMap.set(key, c);
-                    }
-                    removedDupCount++;
-                }
+            if (miniGtCars.length === 0) {
+                return showToast('找不到任何 Mini GT 車模', 'info');
             }
 
-            cars = cleanedCars;
-            saveToStorage();
-            renderBrandFilters();
-            renderGallery();
-            closeCloudAuthModal();
-            showToast(`清理完成：清除 ${removedBase64Count} 張 base64 大圖、刪除 ${removedDupCount} 款重複 AR Box/BBR！`);
-        }
-
-        function autoExtractMiniGtCodes() {
             let updatedCount = 0;
-            let checkedCount = 0;
+            const needOcr = [];
+            const patterns = [
+                /\b(MGT\s*0*\d{2,5}[A-Za-z\-]*)\b/i,
+                /#\s*(\d{2,5}[A-Za-z\-]*)/,
+                /[/_-](MGT\d{2,5}[A-Za-z]*)/i,
+                /[/_-](\d{3,4})[/_.-]/
+            ];
 
-            cars.forEach(c => {
-                const isMiniGt = String(c.brand || '').toLowerCase().includes('mini gt') ||
-                                 String(c.brand || '').toLowerCase().includes('minigt');
-                if (!isMiniGt) return;
-                checkedCount++;
-
-                // 如果已經有編號就跳過，避免覆蓋你手動改過嘅編號
-                if (c.code && String(c.code).trim().length > 0) return;
-
-                const nameStr = String(c.name || '');
-                const imgStr = String(c.image || '');
-                const notesStr = String(c.notes || '');
-
-                // 優先從名稱、備註、圖片網址中尋找 MGTxxxxx 或 #xxx
-                const patterns = [
-                    /\b(MGT\s*0*\d{2,5}[A-Za-z\-]*)\b/i,
-                    /#\s*(\d{2,5}[A-Za-z\-]*)/,
-                    /[/_-](MGT\d{2,5}[A-Za-z]*)/i,
-                    /[/_-](\d{3,4})[/_.-]/
-                ];
-
+            // 第 1 階段：先從文字/網址快速提取
+            for (const c of miniGtCars) {
+                if (c.code && String(c.code).trim().length > 0) continue;
                 let foundCode = '';
-                for (const text of [nameStr, notesStr, imgStr]) {
+                for (const text of [String(c.name || ''), String(c.notes || ''), String(c.image || '')]) {
                     if (!text) continue;
                     for (const regex of patterns) {
                         const match = text.match(regex);
                         if (match && match[1]) {
                             const raw = match[1].replace(/\s+/g, '').toUpperCase();
-                            // 排除明顯係年份嘅數字 (如 1990-2030)
                             if (/^(19\d{2}|20[0-3]\d)$/.test(raw)) continue;
                             foundCode = raw.startsWith('MGT') ? raw : `#${raw}`;
                             break;
@@ -908,21 +840,91 @@
                     }
                     if (foundCode) break;
                 }
-
                 if (foundCode) {
                     c.code = foundCode;
                     updatedCount++;
+                } else if (c.image) {
+                    needOcr.push(c);
                 }
-            });
+            }
 
             if (updatedCount > 0) {
                 saveToStorage();
+                renderGallery();
+            }
+
+            // 如果冇圖片需要做 OCR，直接結束
+            if (needOcr.length === 0) {
+                return showToast(updatedCount > 0 ? `已成功為 ${updatedCount} 部 Mini GT 填入編號！` : '所有 Mini GT 已有編號或冇圖片可掃描', 'info');
+            }
+
+            if (typeof Tesseract === 'undefined') {
+                return showToast(`文字提取完成（更新 ${updatedCount} 部），但 OCR 引擎未載入，請重新整理網頁再試`, 'error');
+            }
+
+            if (btn) btn.disabled = true;
+            showToast(`開始 OCR 掃描 ${needOcr.length} 張 Mini GT 圖片左下角，請稍候...`, 'info');
+
+            let ocrUpdated = 0;
+            let worker = null;
+            try {
+                worker = await Tesseract.createWorker('eng');
+                await worker.setParameters({
+                    tessedit_char_whitelist: '0123456789MGT#-ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+                });
+
+                for (let i = 0; i < needOcr.length; i++) {
+                    const c = needOcr[i];
+                    if (btnText) btnText.textContent = `掃描中 ${i + 1} / ${needOcr.length}（已更新 ${updatedCount + ocrUpdated}）`;
+
+                    try {
+                        // 載入圖片並裁切左下角 40% 寬 x 30% 高
+                        const img = await new Promise((resolve, reject) => {
+                            const image = new Image();
+                            image.crossOrigin = 'anonymous';
+                            image.onload = () => resolve(image);
+                            image.onerror = reject;
+                            image.src = c.image;
+                        });
+
+                        const canvas = document.createElement('canvas');
+                        const cropW = Math.max(60, Math.floor(img.naturalWidth * 0.4));
+                        const cropH = Math.max(40, Math.floor(img.naturalHeight * 0.3));
+                        const startY = Math.max(0, img.naturalHeight - cropH);
+                        canvas.width = cropW;
+                        canvas.height = cropH;
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(img, 0, startY, cropW, cropH, 0, 0, cropW, cropH);
+
+                        const { data: { text } } = await worker.recognize(canvas);
+                        const cleaned = (text || '').replace(/\s+/g, '').toUpperCase();
+                        const m = cleaned.match(/(MGT0*\d{2,5}|#?\d{2,4})/);
+                        if (m && m[1]) {
+                            const code = m[1];
+                            if (!/^(19\d{2}|20[0-3]\d)$/.test(code)) {
+                                c.code = code.startsWith('MGT') || code.startsWith('#') ? code : `#${code}`;
+                                ocrUpdated++;
+                            }
+                        }
+                    } catch (imgErr) {
+                        // 部分外部圖片可能阻擋 CORS 讀取像素，靜默跳過
+                        console.warn(`OCR 無法讀取圖片 (${c.name}):`, imgErr);
+                    }
+                }
+            } finally {
+                if (worker) await worker.terminate();
+                if (btn) btn.disabled = false;
+                if (btnText) btnText.textContent = '一鍵提取 Mini GT 編號（含圖片文字 OCR）';
+            }
+
+            const totalUpdated = updatedCount + ocrUpdated;
+            if (totalUpdated > 0) {
+                saveToStorage();
                 renderBrandFilters();
                 renderGallery();
-                closeCloudAuthModal();
-                showToast(`已成功為 ${updatedCount} 部 Mini GT（共檢查 ${checkedCount} 部）自動填入編號！`);
+                showToast(`完成！共為 ${totalUpdated} 部 Mini GT（OCR 新識別 ${ocrUpdated} 部）填入編號！`);
             } else {
-                showToast(`已檢查 ${checkedCount} 部 Mini GT，未找到新的可提取編號（如編號只印喺圖片入面，需要用 OCR 工具識別）`, 'info');
+                showToast('OCR 掃描完成，但外部圖片因 CORS 限制未能直接讀取像素（如屬本地上傳圖片則可直接識別）', 'info');
             }
         }
 
